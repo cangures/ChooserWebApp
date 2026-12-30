@@ -1,0 +1,2230 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Chooser" />
+    <meta name="theme-color" content="#0D0D0F" />
+    <title>Chooser</title>
+    <meta name="description" content="A minimalist multi-touch finger chooser for iOS and mobile web." />
+    <meta property="og:title" content="Chooser" />
+    <meta property="og:description" content="A minimalist multi-touch finger chooser for iOS and mobile web." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link
+      rel="apple-touch-icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' fill='%230D0D0F'/%3E%3Ccircle cx='90' cy='90' r='50' fill='%23FF5A4E' fill-opacity='0.18' stroke='%23FF5A4E' stroke-width='9'/%3E%3Ccircle cx='90' cy='90' r='64' fill='none' stroke='%23F4F4F6' stroke-opacity='0.28' stroke-width='3' stroke-dasharray='14 10'/%3E%3C/svg%3E"
+    />
+    <style>
+      :root {
+        --bg: #0D0D0F;
+        --surface: #18181C;
+        --surface-elevated: #222228;
+        --hairline: rgba(255, 255, 255, 0.08);
+        --hairline-strong: rgba(255, 255, 255, 0.14);
+        --ink: #F4F4F6;
+        --ink-muted: rgba(244, 244, 246, 0.56);
+        --ink-subtle: rgba(244, 244, 246, 0.42);
+        --thumb: #F4F4F6;
+        --thumb-ink: #0D0D0F;
+        --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+        --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        position: fixed;
+        inset: 0;
+        overflow: hidden;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: var(--font);
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+        overscroll-behavior: none;
+      }
+
+      #app {
+        position: fixed;
+        inset: 0;
+        overflow: hidden;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+        overscroll-behavior: none;
+      }
+
+      #canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+      }
+
+      .hud {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 10;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding-top: calc(env(safe-area-inset-top, 0px) + 12px);
+        padding-left: calc(env(safe-area-inset-left, 0px) + 16px);
+        padding-right: calc(env(safe-area-inset-right, 0px) + 16px);
+        pointer-events: none;
+      }
+
+      .hud-row {
+        width: 100%;
+        max-width: 440px;
+        display: grid;
+        grid-template-columns: 44px 1fr 44px;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .segmented {
+        grid-column: 2;
+        justify-self: center;
+        position: relative;
+        display: inline-grid;
+        padding: 3px;
+        border-radius: 999px;
+        background: var(--surface);
+        border: 1px solid var(--hairline);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+        pointer-events: auto;
+        touch-action: manipulation;
+      }
+
+      .segmented-mode {
+        grid-template-columns: repeat(3, 74px);
+      }
+
+      .segmented-thumb {
+        position: absolute;
+        top: 3px;
+        left: 3px;
+        width: 74px;
+        height: 36px;
+        border-radius: 999px;
+        background: var(--thumb);
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+        transform: translateX(0);
+        transition: transform 200ms var(--ease-out);
+        will-change: transform;
+        pointer-events: none;
+      }
+
+      .seg-btn {
+        position: relative;
+        z-index: 1;
+        appearance: none;
+        border: 0;
+        background: transparent;
+        margin: 0;
+        padding: 0 8px;
+        height: 36px;
+        border-radius: 999px;
+        color: var(--ink-muted);
+        font-family: var(--font);
+        font-size: 13px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -0.01em;
+        white-space: nowrap;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: color 180ms var(--ease-out);
+        touch-action: manipulation;
+      }
+
+      /* Expand vertical touch target comfortably to >= 44px */
+      .seg-btn::before {
+        content: "";
+        position: absolute;
+        inset: -5px 0;
+      }
+
+      .seg-btn[aria-pressed="true"] {
+        color: var(--thumb-ink);
+      }
+
+      .seg-btn:focus-visible,
+      .icon-btn:focus-visible {
+        outline: 2px solid var(--ink);
+        outline-offset: 2px;
+      }
+
+      /* Compact contextual sub-selector row (1/2/3 winners or 2/3 teams) */
+      .hud-sub-wrap {
+        margin-top: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 34px;
+        transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
+      }
+
+      .hud-sub-wrap.is-hidden {
+        opacity: 0;
+        transform: translateY(-4px);
+        pointer-events: none;
+      }
+
+      .hud-sub {
+        position: relative;
+        display: inline-grid;
+        padding: 2px;
+        border-radius: 999px;
+        background: var(--surface);
+        border: 1px solid var(--hairline);
+        pointer-events: auto;
+        touch-action: manipulation;
+      }
+
+      .hud-sub[hidden] {
+        display: none;
+      }
+
+      .hud-sub-winners {
+        grid-template-columns: repeat(3, 44px);
+      }
+
+      .hud-sub-teams {
+        grid-template-columns: repeat(2, 78px);
+      }
+
+      .sub-thumb {
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        height: 28px;
+        border-radius: 999px;
+        background: var(--surface-elevated);
+        border: 1px solid var(--hairline-strong);
+        transform: translateX(0);
+        transition: transform 190ms var(--ease-out);
+        will-change: transform;
+        pointer-events: none;
+      }
+
+      .hud-sub-winners .sub-thumb {
+        width: 44px;
+      }
+
+      .hud-sub-teams .sub-thumb {
+        width: 78px;
+      }
+
+      .sub-btn {
+        position: relative;
+        z-index: 1;
+        appearance: none;
+        border: 0;
+        background: transparent;
+        margin: 0;
+        padding: 0 6px;
+        height: 28px;
+        border-radius: 999px;
+        color: var(--ink-subtle);
+        font-family: var(--font);
+        font-size: 12px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: 0.005em;
+        white-space: nowrap;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: color 160ms var(--ease-out);
+        touch-action: manipulation;
+      }
+
+      .sub-btn::before {
+        content: "";
+        position: absolute;
+        inset: -8px 0;
+      }
+
+      .sub-btn[aria-pressed="true"] {
+        color: var(--ink);
+      }
+
+      .sub-btn:focus-visible {
+        outline: 2px solid var(--ink);
+        outline-offset: 2px;
+      }
+
+      .icon-btn {
+        grid-column: 3;
+        justify-self: end;
+        appearance: none;
+        border: 1px solid var(--hairline);
+        background: var(--surface);
+        color: var(--ink);
+        width: 44px;
+        height: 44px;
+        border-radius: 999px;
+        padding: 0;
+        margin: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        pointer-events: auto;
+        touch-action: manipulation;
+        transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out), color 160ms var(--ease-out), transform 120ms var(--ease-out);
+      }
+
+      .icon-btn:active {
+        transform: scale(0.95);
+      }
+
+      .icon-btn[aria-pressed="true"] {
+        color: var(--ink-subtle);
+        border-color: rgba(255, 255, 255, 0.06);
+      }
+
+      .icon-btn svg {
+        width: 19px;
+        height: 19px;
+        display: block;
+      }
+
+      .hud-status {
+        margin-top: 8px;
+        min-height: 20px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 13px;
+        font-weight: 500;
+        letter-spacing: 0.01em;
+        color: var(--ink-muted);
+        font-variant-numeric: tabular-nums;
+        opacity: 0;
+        transform: translateY(-4px);
+        transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
+        pointer-events: none;
+        white-space: nowrap;
+      }
+
+      .hud-status.is-visible {
+        opacity: 1;
+        transform: translateY(0);
+      }
+
+      .hud-status.is-countdown {
+        font-size: 15px;
+        font-weight: 600;
+        color: var(--ink);
+        letter-spacing: 0.02em;
+      }
+
+      .hud-status.is-summary {
+        color: rgba(244, 244, 246, 0.84);
+        font-weight: 600;
+      }
+
+      @media (max-width: 360px) {
+        .segmented-mode {
+          grid-template-columns: repeat(3, 66px);
+        }
+        .segmented-thumb {
+          width: 66px;
+        }
+      }
+
+      .center-prompt {
+        position: fixed;
+        inset: 0;
+        z-index: 5;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0 32px;
+        pointer-events: none;
+        opacity: 1;
+        transform: scale(1);
+        transition: opacity 180ms var(--ease-out), transform 220ms var(--ease-out);
+      }
+
+      .center-prompt p {
+        margin: 0;
+        font-size: clamp(18px, 4.6vw, 22px);
+        font-weight: 500;
+        letter-spacing: -0.02em;
+        color: var(--ink-muted);
+        text-align: center;
+        text-wrap: balance;
+      }
+
+      .center-prompt.is-hidden {
+        opacity: 0;
+        transform: scale(0.985);
+      }
+
+      .bottom-hint {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 8;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 22px);
+        padding-left: calc(env(safe-area-inset-left, 0px) + 24px);
+        padding-right: calc(env(safe-area-inset-right, 0px) + 24px);
+        pointer-events: none;
+        opacity: 0;
+        transform: translateY(6px);
+        transition: opacity 260ms var(--ease-out), transform 260ms var(--ease-out);
+      }
+
+      .bottom-hint.is-visible {
+        opacity: 1;
+        transform: translateY(0);
+      }
+
+      .bottom-hint span {
+        font-size: 13px;
+        font-weight: 500;
+        letter-spacing: 0.01em;
+        color: rgba(244, 244, 246, 0.72);
+        white-space: nowrap;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .segmented-thumb,
+        .seg-btn,
+        .hud-sub-wrap,
+        .sub-thumb,
+        .sub-btn,
+        .icon-btn,
+        .hud-status,
+        .center-prompt,
+        .bottom-hint {
+          transition-duration: 80ms;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="canvas" aria-label="Touch area for selecting random fingers"></canvas>
+
+      <header class="hud" id="hud">
+        <div class="hud-row">
+          <div class="segmented segmented-mode" role="group" aria-label="Selection mode">
+            <div class="segmented-thumb" id="modeThumb" aria-hidden="true"></div>
+            <button type="button" class="seg-btn" data-mode="winners" aria-pressed="true">Winners</button>
+            <button type="button" class="seg-btn" data-mode="teams" aria-pressed="false">Teams</button>
+            <button type="button" class="seg-btn" data-mode="order" aria-pressed="false">Order</button>
+          </div>
+
+          <button
+            type="button"
+            class="icon-btn"
+            id="muteBtn"
+            aria-label="Mute sound"
+            aria-pressed="false"
+            title="Toggle sound"
+          >
+            <svg id="iconSoundOn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M11 5 6 9H3v6h3l5 4V5Z" />
+              <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+              <path d="M18.6 5.9a8.7 8.7 0 0 1 0 12.2" />
+            </svg>
+            <svg id="iconSoundOff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+              <path d="M11 5 6 9H3v6h3l5 4V5Z" />
+              <path d="m16.5 9.5 5 5" />
+              <path d="m21.5 9.5-5 5" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="hud-sub-wrap" id="hudSubWrap">
+          <div class="hud-sub hud-sub-winners" id="winnersSub" role="group" aria-label="Number of winners">
+            <div class="sub-thumb" id="winnerThumb" aria-hidden="true"></div>
+            <button type="button" class="sub-btn" data-winners="1" aria-pressed="true" aria-label="1 winner">1</button>
+            <button type="button" class="sub-btn" data-winners="2" aria-pressed="false" aria-label="2 winners">2</button>
+            <button type="button" class="sub-btn" data-winners="3" aria-pressed="false" aria-label="3 winners">3</button>
+          </div>
+
+          <div class="hud-sub hud-sub-teams" id="teamsSub" role="group" aria-label="Number of teams" hidden>
+            <div class="sub-thumb" id="teamThumb" aria-hidden="true"></div>
+            <button type="button" class="sub-btn" data-teams="2" aria-pressed="true" aria-label="2 teams">2 Teams</button>
+            <button type="button" class="sub-btn" data-teams="3" aria-pressed="false" aria-label="3 teams">3 Teams</button>
+          </div>
+        </div>
+
+        <div class="hud-status" id="hudStatus" aria-live="polite"></div>
+      </header>
+
+      <div class="center-prompt" id="centerPrompt" aria-hidden="true">
+        <p>Place fingers to start</p>
+      </div>
+
+      <div class="bottom-hint" id="bottomHint" aria-live="polite">
+        <span>Tap to reset</span>
+      </div>
+    </div>
+
+    <script>
+      (() => {
+        'use strict';
+
+        // ---- Constants ----
+        const STATE = {
+          IDLE: 'IDLE',
+          COUNTING: 'COUNTING',
+          LOCKED: 'LOCKED',
+        };
+
+        const MODE = {
+          WINNERS: 'winners',
+          TEAMS: 'teams',
+          ORDER: 'order',
+        };
+
+        const COUNTDOWN_MS = 3000;
+        const ANTICIPATION_MS = 800;
+        const LOCK_COOLDOWN_MS = 1200;
+        const RING_RADIUS = 70; // 140px outer diameter (clearly visible around real fingers)
+        const RING_STROKE = 5.5;
+        const WINNER_RING_RADIUS = 76;
+        const WINNER_RING_STROKE = 8;
+        const ORBIT_OFFSET = 12;
+
+        // Curated high-contrast matte palette (8 primary + 4 reserve for 9-12 simultaneous touches)
+        const PALETTE = [
+          { hex: '#FF5A4E', rgb: [255, 90, 78] },   // Signal Coral
+          { hex: '#3B82F6', rgb: [59, 130, 246] },  // Cobalt Blue
+          { hex: '#F59E0B', rgb: [245, 158, 11] },  // Warm Amber
+          { hex: '#10B981', rgb: [16, 185, 129] },  // Sage Mint
+          { hex: '#8B5CF6', rgb: [139, 92, 246] },  // Soft Violet
+          { hex: '#14B8A6', rgb: [20, 184, 166] },  // Slate Teal
+          { hex: '#EC4899', rgb: [236, 72, 153] },  // Rose Clay
+          { hex: '#EAB308', rgb: [234, 179, 8] },   // Sand Gold
+          { hex: '#EA7C4D', rgb: [234, 124, 77] },  // Terracotta
+          { hex: '#6D83F2', rgb: [109, 131, 242] }, // Periwinkle
+          { hex: '#84A94B', rgb: [132, 169, 75] },  // Olive Moss
+          { hex: '#38BDF8', rgb: [56, 189, 248] },  // Chalk Cyan
+        ];
+
+        // Distinct matte team definitions (color + label + stroke dash style for colorblind clarity)
+        const TEAM_DEFS = [
+          { label: 'A', name: 'A', colorIdx: 0, dash: [] },      // Signal Coral (solid)
+          { label: 'B', name: 'B', colorIdx: 1, dash: [10, 6] }, // Cobalt Blue (segmented outer)
+          { label: 'C', name: 'C', colorIdx: 3, dash: [3, 6] },  // Sage Mint (dotted outer)
+        ];
+
+        const BG_COLOR = '#0D0D0F';
+        const STORAGE_MUTE_KEY = 'chooser_muted_v1';
+        const STORAGE_MODE_KEY = 'chooser_mode_v1';
+        const STORAGE_WINNERS_KEY = 'chooser_winners_v1';
+        const STORAGE_TEAMS_KEY = 'chooser_teams_v1';
+
+        // ---- DOM refs ----
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d', { alpha: false });
+        const modeButtons = Array.from(document.querySelectorAll('.seg-btn[data-mode]'));
+        const modeThumb = document.getElementById('modeThumb');
+        const hudSubWrap = document.getElementById('hudSubWrap');
+        const winnersSub = document.getElementById('winnersSub');
+        const teamsSub = document.getElementById('teamsSub');
+        const winnerButtons = Array.from(document.querySelectorAll('.sub-btn[data-winners]'));
+        const winnerThumb = document.getElementById('winnerThumb');
+        const teamButtons = Array.from(document.querySelectorAll('.sub-btn[data-teams]'));
+        const teamThumb = document.getElementById('teamThumb');
+        const muteBtn = document.getElementById('muteBtn');
+        const iconSoundOn = document.getElementById('iconSoundOn');
+        const iconSoundOff = document.getElementById('iconSoundOff');
+        const hudStatus = document.getElementById('hudStatus');
+        const centerPrompt = document.getElementById('centerPrompt');
+        const bottomHint = document.getElementById('bottomHint');
+
+        // ---- Reduced Motion ----
+        const reducedMotionQuery = window.matchMedia
+          ? window.matchMedia('(prefers-reduced-motion: reduce)')
+          : null;
+        let prefersReducedMotion = Boolean(reducedMotionQuery && reducedMotionQuery.matches);
+        if (reducedMotionQuery && reducedMotionQuery.addEventListener) {
+          reducedMotionQuery.addEventListener('change', (ev) => {
+            prefersReducedMotion = ev.matches;
+          });
+        }
+
+        // ---- Sound & Haptic Engine (Web Audio API, zero external assets) ----
+        const AudioEngine = (() => {
+          let audioCtx = null;
+          let noiseBuffer = null;
+          let muted = false;
+
+          try {
+            muted = localStorage.getItem(STORAGE_MUTE_KEY) === '1';
+          } catch (_) {
+            muted = false;
+          }
+
+          function ensureContext() {
+            if (!audioCtx) {
+              const Ctx = window.AudioContext || window.webkitAudioContext;
+              if (!Ctx) return null;
+              try {
+                audioCtx = new Ctx();
+              } catch (_) {
+                return null;
+              }
+            }
+            if (audioCtx.state === 'suspended') {
+              audioCtx.resume().catch(() => {});
+            }
+            if (!noiseBuffer && audioCtx) {
+              try {
+                const length = Math.floor(audioCtx.sampleRate * 0.04);
+                const buffer = audioCtx.createBuffer(1, length, audioCtx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < length; i++) {
+                  data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (length * 0.25));
+                }
+                noiseBuffer = buffer;
+              } catch (_) {
+                noiseBuffer = null;
+              }
+            }
+            return audioCtx;
+          }
+
+          function vibrate(pattern) {
+            if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+              try {
+                navigator.vibrate(pattern);
+              } catch (_) {
+                // Gracefully no-op on unsupported browsers (e.g., iOS Safari)
+              }
+            }
+          }
+
+          function unlock() {
+            ensureContext();
+          }
+
+          function setMuted(value) {
+            muted = Boolean(value);
+            try {
+              localStorage.setItem(STORAGE_MUTE_KEY, muted ? '1' : '0');
+            } catch (_) {
+              // Ignore storage quota/privacy mode errors
+            }
+          }
+
+          function isMuted() {
+            return muted;
+          }
+
+          // Crisp mechanical wood/tactile click on finger placement
+          function playPlace(indexHint) {
+            vibrate(10);
+            if (muted) return;
+            const ac = ensureContext();
+            if (!ac) return;
+            try {
+              const now = ac.currentTime;
+              const baseFreq = 260 + ((indexHint || 0) % 5) * 28;
+
+              // Warm pitched woody body
+              const osc = ac.createOscillator();
+              const gain = ac.createGain();
+              osc.type = 'triangle';
+              osc.frequency.setValueAtTime(baseFreq * 1.45, now);
+              osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.65, now + 0.038);
+              gain.gain.setValueAtTime(0.0001, now);
+              gain.gain.linearRampToValueAtTime(0.16, now + 0.003);
+              gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.048);
+              osc.connect(gain);
+              gain.connect(ac.destination);
+              osc.start(now);
+              osc.stop(now + 0.055);
+
+              // Subtle tactile transient
+              if (noiseBuffer) {
+                const src = ac.createBufferSource();
+                src.buffer = noiseBuffer;
+                const filter = ac.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.setValueAtTime(1600, now);
+                filter.Q.setValueAtTime(2.2, now);
+                const nGain = ac.createGain();
+                nGain.gain.setValueAtTime(0.08, now);
+                nGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.022);
+                src.connect(filter);
+                filter.connect(nGain);
+                nGain.connect(ac.destination);
+                src.start(now);
+              }
+            } catch (_) {}
+          }
+
+          // Subtle muted release tick when a finger lifts
+          function playLift() {
+            if (muted) return;
+            const ac = ensureContext();
+            if (!ac) return;
+            try {
+              const now = ac.currentTime;
+              const osc = ac.createOscillator();
+              const gain = ac.createGain();
+              osc.type = 'sine';
+              osc.frequency.setValueAtTime(200, now);
+              osc.frequency.exponentialRampToValueAtTime(120, now + 0.032);
+              gain.gain.setValueAtTime(0.0001, now);
+              gain.gain.linearRampToValueAtTime(0.055, now + 0.003);
+              gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.036);
+              osc.connect(gain);
+              gain.connect(ac.destination);
+              osc.start(now);
+              osc.stop(now + 0.04);
+            } catch (_) {}
+          }
+
+          // Rising muted tick for countdown (step: 3 -> 2 -> 1)
+          function playTick(step) {
+            vibrate(step === 1 ? 22 : 14);
+            if (muted) return;
+            const ac = ensureContext();
+            if (!ac) return;
+            try {
+              const now = ac.currentTime;
+              const freqMap = { 3: 523.25, 2: 659.25, 1: 783.99 };
+              const freq = freqMap[step] || 587.33;
+
+              const osc = ac.createOscillator();
+              const filter = ac.createBiquadFilter();
+              const gain = ac.createGain();
+
+              osc.type = 'triangle';
+              osc.frequency.setValueAtTime(freq, now);
+              osc.frequency.exponentialRampToValueAtTime(freq * 0.96, now + 0.055);
+
+              filter.type = 'lowpass';
+              filter.frequency.setValueAtTime(1900, now);
+
+              gain.gain.setValueAtTime(0.0001, now);
+              gain.gain.linearRampToValueAtTime(step === 1 ? 0.14 : 0.10, now + 0.004);
+              gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.068);
+
+              osc.connect(filter);
+              filter.connect(gain);
+              gain.connect(ac.destination);
+              osc.start(now);
+              osc.stop(now + 0.075);
+            } catch (_) {}
+          }
+
+          // Clean subtle harmonic chime on winner lock-in
+          function playLock(winnerCount) {
+            vibrate([28, 36, 48]);
+            if (muted) return;
+            const ac = ensureContext();
+            if (!ac) return;
+            try {
+              const now = ac.currentTime;
+              // Clean warm fifth/major chord voicing scaled to winner count
+              const notes = winnerCount === 1
+                ? [523.25, 783.99]          // C5, G5
+                : winnerCount === 2
+                  ? [523.25, 659.25, 783.99] // C5, E5, G5
+                  : [523.25, 659.25, 783.99, 1046.5]; // C5, E5, G5, C6
+
+              notes.forEach((freq, i) => {
+                const start = now + i * 0.028;
+                const osc = ac.createOscillator();
+                const harmonic = ac.createOscillator();
+                const gain = ac.createGain();
+                const hGain = ac.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, start);
+
+                harmonic.type = 'triangle';
+                harmonic.frequency.setValueAtTime(freq * 2, start);
+
+                const peak = 0.12 / Math.sqrt(notes.length);
+                gain.gain.setValueAtTime(0.0001, start);
+                gain.gain.linearRampToValueAtTime(peak, start + 0.009);
+                gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.68);
+
+                hGain.gain.setValueAtTime(0.0001, start);
+                hGain.gain.linearRampToValueAtTime(peak * 0.18, start + 0.006);
+                hGain.gain.exponentialRampToValueAtTime(0.0001, start + 0.24);
+
+                osc.connect(gain);
+                harmonic.connect(hGain);
+                hGain.connect(gain);
+                gain.connect(ac.destination);
+
+                osc.start(start);
+                harmonic.start(start);
+                osc.stop(start + 0.72);
+                harmonic.stop(start + 0.28);
+              });
+            } catch (_) {}
+          }
+
+          // Subtle rising chime cascade for Turn Order reveal
+          function playOrderCascade(count) {
+            vibrate([22, 30, 32]);
+            if (muted) return;
+            const ac = ensureContext();
+            if (!ac) return;
+            try {
+              const now = ac.currentTime;
+              const scale = [392.0, 440.0, 493.88, 523.25, 587.33, 659.25, 783.99, 880.0, 987.77, 1046.5];
+              const steps = Math.min(count, scale.length);
+              for (let i = 0; i < steps; i++) {
+                const start = now + i * 0.06;
+                const freq = scale[i];
+                const osc = ac.createOscillator();
+                const gain = ac.createGain();
+                osc.type = i === 0 ? 'triangle' : 'sine';
+                osc.frequency.setValueAtTime(freq, start);
+                const peak = i === 0 ? 0.14 : 0.085;
+                gain.gain.setValueAtTime(0.0001, start);
+                gain.gain.linearRampToValueAtTime(peak, start + 0.006);
+                gain.gain.exponentialRampToValueAtTime(0.0001, start + (i === 0 ? 0.42 : 0.28));
+                osc.connect(gain);
+                gain.connect(ac.destination);
+                osc.start(start);
+                osc.stop(start + 0.46);
+              }
+            } catch (_) {}
+          }
+
+          return { unlock, setMuted, isMuted, playPlace, playLift, playTick, playLock, playOrderCascade };
+        })();
+
+        // ---- Storage Helpers ----
+        function readStored(key, fallback) {
+          try {
+            const v = localStorage.getItem(key);
+            return v === null ? fallback : v;
+          } catch (_) {
+            return fallback;
+          }
+        }
+
+        function writeStored(key, value) {
+          try {
+            localStorage.setItem(key, String(value));
+          } catch (_) {}
+        }
+
+        // ---- App State ----
+        let appState = STATE.IDLE;
+        const savedMode = readStored(STORAGE_MODE_KEY, MODE.WINNERS);
+        let appMode = Object.values(MODE).includes(savedMode) ? savedMode : MODE.WINNERS;
+        const savedWinners = Number(readStored(STORAGE_WINNERS_KEY, '1'));
+        let winnerCount = [1, 2, 3].includes(savedWinners) ? savedWinners : 1;
+        const savedTeams = Number(readStored(STORAGE_TEAMS_KEY, '2'));
+        let teamCount = [2, 3].includes(savedTeams) ? savedTeams : 2;
+
+        let viewportW = 0;
+        let viewportH = 0;
+        let dpr = 1;
+        let bgCanvas = null; // Pre-rendered matte micro-dot & subtle grain texture
+
+        // Active live touches (key: touch identifier string or 'mouse' or 'pin_n')
+        const touches = new Map();
+        // Departing rings animating out after finger lift or non-winner elimination
+        const exitingRings = [];
+        // Locked result rings (winners / team members / ordered turns persist after hands lift)
+        let winners = [];
+        // Locked summary text (e.g., "A: 2 · B: 2")
+        let lockedSummary = '';
+        // Locked mode snapshot so switching modes never mis-renders fading rings
+        let lockedMode = MODE.WINNERS;
+        // Precomputed edges between same-team fingers or sequential order path
+        let lockedEdges = [];
+        // Expanding concentric shockwave ripples on lock-in
+        const ripples = [];
+
+        // Timing state
+        let countdownStart = 0;
+        let countdownResetFlash = 0; // 0..1 brief flash when countdown resets
+        let lastTickSecond = 0;
+        let lockedAt = 0;
+        let allUpAt = 0;
+        let washAlpha = 0; // Smooth full-screen color wash on lock-in
+        let resetting = false;
+        let resetStart = 0;
+        let orbitAngle = 0;
+        let lastFrameTime = performance.now();
+        let nextColorCursor = 0;
+        let pinnedCounter = 0;
+
+        // Track last rendered UI strings to prevent unnecessary DOM churn
+        let lastHudText = '';
+        let lastHudMode = '';
+        let lastPromptHidden = false;
+        let lastHintVisible = false;
+
+        // ---- Color Allocation (never duplicate simultaneous colors) ----
+        function pickAvailableColor() {
+          const used = new Set();
+          for (const t of touches.values()) {
+            used.add(t.colorIdx);
+          }
+          if (appState === STATE.LOCKED) {
+            for (const w of winners) used.add(w.colorIdx);
+          }
+          for (let i = 0; i < PALETTE.length; i++) {
+            const idx = (nextColorCursor + i) % PALETTE.length;
+            if (!used.has(idx)) {
+              nextColorCursor = (idx + 1) % PALETTE.length;
+              return idx;
+            }
+          }
+          const fallback = nextColorCursor % PALETTE.length;
+          nextColorCursor = (nextColorCursor + 1) % PALETTE.length;
+          return fallback;
+        }
+
+        function rgba(rgb, alpha) {
+          return `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${alpha})`;
+        }
+
+        // ---- Background Tactile Matte Texture (Pre-rendered Offscreen) ----
+        function buildBackgroundTexture() {
+          const off = document.createElement('canvas');
+          off.width = Math.max(1, Math.round(viewportW * dpr));
+          off.height = Math.max(1, Math.round(viewportH * dpr));
+          const octx = off.getContext('2d');
+          octx.scale(dpr, dpr);
+
+          // Base deep matte charcoal
+          octx.fillStyle = BG_COLOR;
+          octx.fillRect(0, 0, viewportW, viewportH);
+
+          // Very subtle warm-neutral anodized center vignette (no glow, purely tonal depth)
+          const cx = viewportW * 0.5;
+          const cy = viewportH * 0.5;
+          const maxDim = Math.hypot(viewportW, viewportH) * 0.55;
+          const grad = octx.createRadialGradient(cx, cy, 0, cx, cy, maxDim);
+          grad.addColorStop(0, 'rgba(255, 255, 255, 0.022)');
+          grad.addColorStop(0.55, 'rgba(255, 255, 255, 0.006)');
+          grad.addColorStop(1, 'rgba(0, 0, 0, 0.24)');
+          octx.fillStyle = grad;
+          octx.fillRect(0, 0, viewportW, viewportH);
+
+          // Faint concentric precision dots around the center
+          const ringSpacing = 28;
+          const maxRadius = Math.hypot(cx, cy) + ringSpacing;
+          octx.fillStyle = 'rgba(244, 244, 246, 0.042)';
+
+          // Center anchor dot
+          octx.beginPath();
+          octx.arc(cx, cy, 1.0, 0, Math.PI * 2);
+          octx.fill();
+
+          for (let r = ringSpacing; r < maxRadius; r += ringSpacing) {
+            const fade = Math.max(0, 1 - r / (maxRadius * 0.92));
+            const alpha = 0.044 * (0.35 + 0.65 * fade);
+            octx.fillStyle = `rgba(244, 244, 246, ${alpha.toFixed(4)})`;
+            const circumference = 2 * Math.PI * r;
+            const count = Math.max(12, Math.round(circumference / ringSpacing));
+            const step = (Math.PI * 2) / count;
+            for (let i = 0; i < count; i++) {
+              const a = i * step;
+              const px = cx + Math.cos(a) * r;
+              const py = cy + Math.sin(a) * r;
+              if (px < -2 || px > viewportW + 2 || py < -2 || py > viewportH + 2) continue;
+              octx.fillRect(px - 0.65, py - 0.65, 1.3, 1.3);
+            }
+          }
+
+          // Subtle micro-grain for tactile anodized feel
+          const tileSize = 128;
+          const grainCanvas = document.createElement('canvas');
+          grainCanvas.width = tileSize;
+          grainCanvas.height = tileSize;
+          const gctx = grainCanvas.getContext('2d');
+          const img = gctx.createImageData(tileSize, tileSize);
+          const data = img.data;
+          // Deterministic fast PRNG for clean grain texture
+          let seed = 133791;
+          for (let i = 0; i < data.length; i += 4) {
+            seed = (seed * 1664525 + 1013904223) >>> 0;
+            const v = (seed >>> 24) & 255;
+            data[i] = v;
+            data[i + 1] = v;
+            data[i + 2] = v;
+            data[i + 3] = 7; // Ultra-subtle ~2.7% matte grain
+          }
+          gctx.putImageData(img, 0, 0);
+          const pattern = octx.createPattern(grainCanvas, 'repeat');
+          if (pattern) {
+            octx.fillStyle = pattern;
+            octx.fillRect(0, 0, viewportW, viewportH);
+          }
+
+          bgCanvas = off;
+        }
+
+        // ---- Resize & DPR Sync ----
+        function resize() {
+          const nextDpr = Math.min(window.devicePixelRatio || 1, 3);
+          const nextW = window.innerWidth;
+          const nextH = window.innerHeight;
+          if (nextW === viewportW && nextH === viewportH && nextDpr === dpr && bgCanvas) {
+            return;
+          }
+          viewportW = nextW;
+          viewportH = nextH;
+          dpr = nextDpr;
+          canvas.width = Math.max(1, Math.round(viewportW * dpr));
+          canvas.height = Math.max(1, Math.round(viewportH * dpr));
+          canvas.style.width = `${viewportW}px`;
+          canvas.style.height = `${viewportH}px`;
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          buildBackgroundTexture();
+        }
+
+        // Watch for DPR changes when moving windows across displays
+        function watchDpr() {
+          if (!window.matchMedia) return;
+          const mq = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+          const onChange = () => {
+            resize();
+            watchDpr();
+          };
+          if (mq.addEventListener) {
+            mq.addEventListener('change', onChange, { once: true });
+          }
+        }
+
+        // ---- HUD Updates ----
+        function getMinTouchesForMode() {
+          if (appMode === MODE.WINNERS) return winnerCount + 1;
+          if (appMode === MODE.TEAMS) return teamCount;
+          return 2; // Turn Order needs at least 2 fingers
+        }
+
+        function syncMuteUI() {
+          const muted = AudioEngine.isMuted();
+          muteBtn.setAttribute('aria-pressed', String(muted));
+          muteBtn.setAttribute('aria-label', muted ? 'Unmute sound' : 'Mute sound');
+          iconSoundOn.hidden = muted;
+          iconSoundOff.hidden = !muted;
+        }
+
+        function syncModeThumb() {
+          const modeBtnW = modeButtons[0] ? modeButtons[0].offsetWidth : 74;
+          modeButtons.forEach((btn, idx) => {
+            const active = btn.dataset.mode === appMode;
+            btn.setAttribute('aria-pressed', String(active));
+            if (active) {
+              modeThumb.style.width = `${modeBtnW}px`;
+              modeThumb.style.transform = `translateX(${idx * modeBtnW}px)`;
+            }
+          });
+        }
+
+        function syncSubUI() {
+          const showSub = appMode !== MODE.ORDER;
+          hudSubWrap.classList.toggle('is-hidden', !showSub);
+          winnersSub.hidden = appMode !== MODE.WINNERS;
+          teamsSub.hidden = appMode !== MODE.TEAMS;
+
+          winnerButtons.forEach((btn, idx) => {
+            const active = Number(btn.dataset.winners) === winnerCount;
+            btn.setAttribute('aria-pressed', String(active));
+            if (active) {
+              winnerThumb.style.transform = `translateX(${idx * 44}px)`;
+            }
+          });
+
+          teamButtons.forEach((btn, idx) => {
+            const active = Number(btn.dataset.teams) === teamCount;
+            btn.setAttribute('aria-pressed', String(active));
+            if (active) {
+              teamThumb.style.transform = `translateX(${idx * 78}px)`;
+            }
+          });
+        }
+
+        function syncAllHudControls() {
+          syncModeThumb();
+          syncSubUI();
+          syncMuteUI();
+        }
+
+        function updateHUD(now) {
+          const activeCount = touches.size;
+
+          // Center idle prompt hides immediately once any finger touches or locked
+          const shouldHidePrompt = activeCount > 0 || appState === STATE.LOCKED;
+          if (shouldHidePrompt !== lastPromptHidden) {
+            lastPromptHidden = shouldHidePrompt;
+            centerPrompt.classList.toggle('is-hidden', shouldHidePrompt);
+          }
+
+          // Top status line (only shown when needed)
+          let text = '';
+          let mode = '';
+          const minNeeded = getMinTouchesForMode();
+
+          if (appState === STATE.COUNTING) {
+            const remaining = Math.max(0, COUNTDOWN_MS - (now - countdownStart));
+            const ceilSec = Math.max(1, Math.ceil(remaining / 1000));
+            text = `${ceilSec}`;
+            mode = 'countdown';
+          } else if (appState === STATE.LOCKED && !resetting && lockedSummary) {
+            text = lockedSummary;
+            mode = 'summary';
+          } else if (appState === STATE.IDLE && activeCount > 0 && activeCount < minNeeded) {
+            const needed = minNeeded - activeCount;
+            text = needed === 1 ? 'Add 1 more finger' : `Add ${needed} more fingers`;
+            mode = 'hint';
+          }
+
+          if (text !== lastHudText || mode !== lastHudMode) {
+            lastHudText = text;
+            lastHudMode = mode;
+            hudStatus.textContent = text;
+            hudStatus.classList.toggle('is-visible', Boolean(text));
+            hudStatus.classList.toggle('is-countdown', mode === 'countdown');
+            hudStatus.classList.toggle('is-summary', mode === 'summary');
+          }
+
+          // Bottom "Tap to reset" appears quietly after all fingers lift & cooldown passes
+          const canResetNow =
+            appState === STATE.LOCKED &&
+            !resetting &&
+            activeCount === 0 &&
+            allUpAt > 0 &&
+            now - allUpAt >= LOCK_COOLDOWN_MS;
+          if (canResetNow !== lastHintVisible) {
+            lastHintVisible = canResetNow;
+            bottomHint.classList.toggle('is-visible', canResetNow);
+          }
+        }
+
+        // ---- State Machine Transitions ----
+        function startOrResetCountdown(now, isReset) {
+          appState = STATE.COUNTING;
+          countdownStart = now;
+          lastTickSecond = 3;
+          if (isReset) {
+            countdownResetFlash = 1;
+          }
+          AudioEngine.playTick(3);
+        }
+
+        function evaluateStateAfterTouchChange(now, isRemoval) {
+          if (appState === STATE.LOCKED) {
+            if (touches.size === 0 && allUpAt === 0) {
+              allUpAt = now;
+            }
+            return;
+          }
+
+          if (touches.size >= getMinTouchesForMode()) {
+            startOrResetCountdown(now, appState === STATE.COUNTING);
+          } else {
+            appState = STATE.IDLE;
+            lastTickSecond = 0;
+            if (isRemoval && touches.size === 0) {
+              countdownResetFlash = 0;
+            }
+          }
+        }
+
+        function fisherYatesShuffle(arr) {
+          for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            const tmp = arr[i];
+            arr[i] = arr[j];
+            arr[j] = tmp;
+          }
+          return arr;
+        }
+
+        // Build clean minimum spanning tree edges inside a group so lines never clutter
+        function computeGroupMstEdges(members, colorIdx, teamIdx) {
+          const edges = [];
+          if (members.length < 2) return edges;
+          const visited = new Set([0]);
+          while (visited.size < members.length) {
+            let bestU = -1;
+            let bestV = -1;
+            let bestDist = Infinity;
+            for (const u of visited) {
+              for (let v = 0; v < members.length; v++) {
+                if (visited.has(v)) continue;
+                const d = Math.hypot(members[u].x - members[v].x, members[u].y - members[v].y);
+                if (d < bestDist) {
+                  bestDist = d;
+                  bestU = u;
+                  bestV = v;
+                }
+              }
+            }
+            if (bestV === -1) break;
+            visited.add(bestV);
+            edges.push({
+              fromId: members[bestU].id,
+              toId: members[bestV].id,
+              colorIdx,
+              teamIdx,
+              delay: 0,
+            });
+          }
+          return edges;
+        }
+
+        function lockSelection(now) {
+          const pool = Array.from(touches.values());
+          if (pool.length < getMinTouchesForMode()) {
+            appState = STATE.IDLE;
+            return;
+          }
+
+          fisherYatesShuffle(pool);
+          lockedMode = appMode;
+          lockedEdges = [];
+          lockedSummary = '';
+
+          if (appMode === MODE.WINNERS) {
+            const selected = pool.slice(0, winnerCount);
+            const winnerIds = new Set(selected.map((t) => t.id));
+
+            winners = selected.map((t) => ({
+              id: t.id,
+              x: t.x,
+              y: t.y,
+              colorIdx: t.colorIdx,
+              startColorIdx: t.colorIdx,
+              radius: RING_RADIUS,
+              targetRadius: WINNER_RING_RADIUS,
+              stroke: RING_STROKE,
+              targetStroke: WINNER_RING_STROKE,
+              alpha: 1,
+              spawnTime: now,
+              revealDelay: 0,
+              label: '',
+              dash: [],
+              isPrimary: true,
+              teamIdx: -1,
+              orderIdx: -1,
+            }));
+
+            for (const w of winners) {
+              ripples.push({
+                x: w.x,
+                y: w.y,
+                colorIdx: w.colorIdx,
+                startTime: now,
+                duration: prefersReducedMotion ? 420 : 720,
+                fromRadius: RING_RADIUS,
+                toRadius: prefersReducedMotion ? 165 : Math.max(250, Math.min(viewportW, viewportH) * 0.42),
+                lineWidth: 5,
+              });
+              if (!prefersReducedMotion) {
+                ripples.push({
+                  x: w.x,
+                  y: w.y,
+                  colorIdx: w.colorIdx,
+                  startTime: now + 90,
+                  duration: 840,
+                  fromRadius: RING_RADIUS + 4,
+                  toRadius: Math.max(320, Math.min(viewportW, viewportH) * 0.56),
+                  lineWidth: 2,
+                });
+              }
+            }
+
+            for (const t of pool) {
+              if (!winnerIds.has(t.id)) {
+                exitingRings.push({
+                  x: t.x,
+                  y: t.y,
+                  colorIdx: t.colorIdx,
+                  startRadius: RING_RADIUS * Math.max(0.4, t.scale),
+                  endRadius: RING_RADIUS * 0.14,
+                  startAlpha: 1,
+                  startTime: now,
+                  duration: 240,
+                });
+              }
+            }
+
+            AudioEngine.playLock(winnerCount);
+          } else if (appMode === MODE.TEAMS) {
+            const groups = Array.from({ length: teamCount }, () => []);
+            winners = pool.map((t, idx) => {
+              const teamIdx = idx % teamCount;
+              const def = TEAM_DEFS[teamIdx];
+              const item = {
+                id: t.id,
+                x: t.x,
+                y: t.y,
+                colorIdx: def.colorIdx,
+                startColorIdx: t.colorIdx,
+                radius: RING_RADIUS,
+                targetRadius: RING_RADIUS + 3,
+                stroke: RING_STROKE,
+                targetStroke: 7,
+                alpha: 1,
+                spawnTime: now,
+                revealDelay: 0,
+                label: def.label,
+                dash: def.dash,
+                isPrimary: false,
+                teamIdx,
+                orderIdx: -1,
+              };
+              groups[teamIdx].push(item);
+              return item;
+            });
+
+            // Clean MST connecting edges within each team
+            groups.forEach((members, teamIdx) => {
+              const def = TEAM_DEFS[teamIdx];
+              lockedEdges.push(...computeGroupMstEdges(members, def.colorIdx, teamIdx));
+            });
+
+            // Subtle expanding ripple per ring in its assigned team color
+            for (const w of winners) {
+              ripples.push({
+                x: w.x,
+                y: w.y,
+                colorIdx: w.colorIdx,
+                startTime: now + w.teamIdx * 40,
+                duration: prefersReducedMotion ? 360 : 600,
+                fromRadius: RING_RADIUS,
+                toRadius: prefersReducedMotion ? 130 : 190,
+                lineWidth: 3.5,
+              });
+            }
+
+            lockedSummary = groups
+              .map((g, i) => `${TEAM_DEFS[i].label}: ${g.length}`)
+              .join('  ·  ');
+
+            AudioEngine.playLock(teamCount);
+          } else {
+            // Turn Order mode: assign unique sequential numbers 1..N
+            winners = pool.map((t, idx) => {
+              const delay = prefersReducedMotion ? 0 : idx * 65;
+              const isFirst = idx === 0;
+              return {
+                id: t.id,
+                x: t.x,
+                y: t.y,
+                colorIdx: t.colorIdx,
+                startColorIdx: t.colorIdx,
+                radius: RING_RADIUS,
+                targetRadius: isFirst ? WINNER_RING_RADIUS : RING_RADIUS + 1,
+                stroke: RING_STROKE,
+                targetStroke: isFirst ? WINNER_RING_STROKE : 6,
+                alpha: 1,
+                spawnTime: now,
+                revealDelay: delay,
+                label: String(idx + 1),
+                dash: [],
+                isPrimary: isFirst,
+                teamIdx: -1,
+                orderIdx: idx,
+              };
+            });
+
+            for (let i = 0; i < winners.length - 1; i++) {
+              lockedEdges.push({
+                fromId: winners[i].id,
+                toId: winners[i + 1].id,
+                colorIdx: winners[i].colorIdx,
+                teamIdx: -1,
+                delay: winners[i + 1].revealDelay,
+              });
+            }
+
+            for (const w of winners) {
+              ripples.push({
+                x: w.x,
+                y: w.y,
+                colorIdx: w.colorIdx,
+                startTime: now + w.revealDelay,
+                duration: prefersReducedMotion ? 340 : (w.isPrimary ? 700 : 480),
+                fromRadius: RING_RADIUS,
+                toRadius: w.isPrimary ? (prefersReducedMotion ? 160 : 250) : 145,
+                lineWidth: w.isPrimary ? 4.5 : 2.5,
+              });
+            }
+
+            lockedSummary = `${winners.length} turns assigned`;
+            AudioEngine.playOrderCascade(winners.length);
+          }
+
+          appState = STATE.LOCKED;
+          lockedAt = now;
+          resetting = false;
+          allUpAt = touches.size === 0 ? now : 0;
+          washAlpha = 0;
+        }
+
+        function beginReset(now) {
+          if (appState !== STATE.LOCKED || resetting) return;
+          resetting = true;
+          resetStart = now;
+          bottomHint.classList.remove('is-visible');
+          lastHintVisible = false;
+        }
+
+        function hardResetToIdle(now) {
+          appState = STATE.IDLE;
+          winners = [];
+          lockedEdges = [];
+          lockedSummary = '';
+          washAlpha = 0;
+          resetting = false;
+          allUpAt = 0;
+          lastTickSecond = 0;
+          countdownResetFlash = 0;
+          if (touches.size >= getMinTouchesForMode()) {
+            startOrResetCountdown(now, false);
+          }
+        }
+
+        function fadeLockedAndReset(now) {
+          if (appState !== STATE.LOCKED) {
+            evaluateStateAfterTouchChange(now, false);
+            return;
+          }
+          for (const w of winners) {
+            exitingRings.push({
+              x: w.x,
+              y: w.y,
+              colorIdx: w.colorIdx,
+              startRadius: w.radius,
+              endRadius: w.radius * 0.72,
+              startAlpha: 0.8,
+              startTime: now,
+              duration: 190,
+            });
+          }
+          hardResetToIdle(now);
+        }
+
+        // ---- Touch / Pointer Management ----
+        function addTouch(id, x, y, now) {
+          if (touches.has(id)) {
+            moveTouch(id, x, y);
+            return;
+          }
+
+          // If locked and cooldown has elapsed with hands previously lifted, clear and start fresh
+          if (appState === STATE.LOCKED) {
+            const cooldownDone = allUpAt > 0 && now - allUpAt >= LOCK_COOLDOWN_MS && now - lockedAt >= LOCK_COOLDOWN_MS;
+            if (cooldownDone) {
+              // Convert old locked rings into quick exit fade so transition feels seamless
+              for (const w of winners) {
+                exitingRings.push({
+                  x: w.x,
+                  y: w.y,
+                  colorIdx: w.colorIdx,
+                  startRadius: w.radius,
+                  endRadius: w.radius * 0.72,
+                  startAlpha: 0.85,
+                  startTime: now,
+                  duration: 200,
+                });
+              }
+              winners = [];
+              lockedEdges = [];
+              lockedSummary = '';
+              washAlpha = 0;
+              resetting = false;
+              allUpAt = 0;
+              appState = STATE.IDLE;
+            } else {
+              // Ignore stray touch during reveal/cooldown so result isn't accidentally wiped
+              return;
+            }
+          }
+
+          const colorIdx = pickAvailableColor();
+          touches.set(id, {
+            id,
+            x,
+            y,
+            colorIdx,
+            scale: 0.25,
+            scaleVel: 0,
+            bornAt: now,
+            pinned: String(id).startsWith('pin_'),
+          });
+
+          AudioEngine.playPlace(colorIdx);
+          evaluateStateAfterTouchChange(now, false);
+        }
+
+        function moveTouch(id, x, y) {
+          const t = touches.get(id);
+          if (t) {
+            t.x = x;
+            t.y = y;
+          }
+          // While locked, let held winning rings follow small finger micro-shifts
+          if (appState === STATE.LOCKED && !resetting) {
+            for (const w of winners) {
+              if (w.id === id) {
+                w.x = x;
+                w.y = y;
+              }
+            }
+          }
+        }
+
+        function removeTouch(id, now) {
+          const t = touches.get(id);
+          if (!t) return;
+          touches.delete(id);
+
+          // If not locked, play soft fade-out ring & quiet lift tick
+          if (appState !== STATE.LOCKED) {
+            exitingRings.push({
+              x: t.x,
+              y: t.y,
+              colorIdx: t.colorIdx,
+              startRadius: RING_RADIUS * Math.max(0.4, t.scale),
+              endRadius: RING_RADIUS * 0.55,
+              startAlpha: 0.9,
+              startTime: now,
+              duration: 180,
+            });
+            AudioEngine.playLift();
+          }
+
+          evaluateStateAfterTouchChange(now, true);
+        }
+
+        // Reconcile against live e.touches in case iOS drops a touchend during interruption
+        function reconcileTouches(touchList, now) {
+          const liveIds = new Set();
+          for (let i = 0; i < touchList.length; i++) {
+            liveIds.add(`t_${touchList[i].identifier}`);
+          }
+          for (const key of Array.from(touches.keys())) {
+            if (key.startsWith('t_') && !liveIds.has(key)) {
+              removeTouch(key, now);
+            }
+          }
+        }
+
+        function clearAllRealTouches(now) {
+          for (const key of Array.from(touches.keys())) {
+            if (!touches.get(key).pinned) {
+              removeTouch(key, now);
+            }
+          }
+        }
+
+        // ---- Event Listeners ----
+        function isInsideHud(target) {
+          return target && target.closest && target.closest('#hud');
+        }
+
+        canvas.addEventListener('touchstart', (e) => {
+          e.preventDefault();
+          AudioEngine.unlock();
+          const now = performance.now();
+
+          // If locked and all fingers were already lifted past cooldown, a tap resets cleanly
+          if (
+            appState === STATE.LOCKED &&
+            !resetting &&
+            allUpAt > 0 &&
+            now - allUpAt >= LOCK_COOLDOWN_MS &&
+            e.touches.length === 1 &&
+            touches.size === 0
+          ) {
+            beginReset(now);
+            return;
+          }
+
+          for (let i = 0; i < e.changedTouches.length; i++) {
+            const ct = e.changedTouches[i];
+            addTouch(`t_${ct.identifier}`, ct.clientX, ct.clientY, now);
+          }
+          reconcileTouches(e.touches, now);
+        }, { passive: false });
+
+        canvas.addEventListener('touchmove', (e) => {
+          e.preventDefault();
+          for (let i = 0; i < e.changedTouches.length; i++) {
+            const ct = e.changedTouches[i];
+            moveTouch(`t_${ct.identifier}`, ct.clientX, ct.clientY);
+          }
+        }, { passive: false });
+
+        canvas.addEventListener('touchend', (e) => {
+          e.preventDefault();
+          const now = performance.now();
+          for (let i = 0; i < e.changedTouches.length; i++) {
+            const ct = e.changedTouches[i];
+            removeTouch(`t_${ct.identifier}`, now);
+          }
+          reconcileTouches(e.touches, now);
+        }, { passive: false });
+
+        canvas.addEventListener('touchcancel', (e) => {
+          e.preventDefault();
+          const now = performance.now();
+          for (let i = 0; i < e.changedTouches.length; i++) {
+            const ct = e.changedTouches[i];
+            removeTouch(`t_${ct.identifier}`, now);
+          }
+          reconcileTouches(e.touches, now);
+        }, { passive: false });
+
+        // Prevent iOS Safari pinch/gesture zoom & context menus
+        ['gesturestart', 'gesturechange', 'gestureend', 'contextmenu', 'selectstart'].forEach((evt) => {
+          document.addEventListener(evt, (e) => {
+            if (!isInsideHud(e.target)) {
+              e.preventDefault();
+            }
+          }, { passive: false });
+        });
+
+        // Desktop Mouse Fallback (hold mouse = 1 touch; Shift+Click toggles pinned simulated touch for desktop testing)
+        let mouseDown = false;
+        canvas.addEventListener('mousedown', (e) => {
+          if (e.button !== 0) return;
+          AudioEngine.unlock();
+          const now = performance.now();
+
+          if (e.shiftKey) {
+            // If clicking near an existing pinned test ring, remove it
+            for (const [key, t] of touches.entries()) {
+              if (t.pinned && Math.hypot(t.x - e.clientX, t.y - e.clientY) <= RING_RADIUS) {
+                removeTouch(key, now);
+                return;
+              }
+            }
+            pinnedCounter += 1;
+            addTouch(`pin_${pinnedCounter}`, e.clientX, e.clientY, now);
+            return;
+          }
+
+          if (
+            appState === STATE.LOCKED &&
+            !resetting &&
+            allUpAt > 0 &&
+            now - allUpAt >= LOCK_COOLDOWN_MS &&
+            touches.size === 0
+          ) {
+            beginReset(now);
+            return;
+          }
+
+          mouseDown = true;
+          addTouch('mouse', e.clientX, e.clientY, now);
+        });
+
+        window.addEventListener('mousemove', (e) => {
+          if (!mouseDown) return;
+          moveTouch('mouse', e.clientX, e.clientY);
+        });
+
+        window.addEventListener('mouseup', () => {
+          if (!mouseDown) return;
+          mouseDown = false;
+          removeTouch('mouse', performance.now());
+        });
+
+        window.addEventListener('blur', () => {
+          mouseDown = false;
+          clearAllRealTouches(performance.now());
+        });
+
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden) {
+            mouseDown = false;
+            clearAllRealTouches(performance.now());
+          }
+        });
+
+        // HUD controls — stop propagation so tapping controls never triggers canvas touches
+        function stopHudBubble(e) {
+          e.stopPropagation();
+        }
+        ['touchstart', 'touchmove', 'touchend', 'mousedown'].forEach((evt) => {
+          document.getElementById('hud').addEventListener(evt, stopHudBubble, { passive: true });
+        });
+
+        modeButtons.forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            AudioEngine.unlock();
+            const nextMode = btn.dataset.mode;
+            if (!Object.values(MODE).includes(nextMode) || nextMode === appMode) return;
+            appMode = nextMode;
+            writeStored(STORAGE_MODE_KEY, appMode);
+            syncModeThumb();
+            syncSubUI();
+            AudioEngine.playPlace(modeButtons.indexOf(btn));
+            fadeLockedAndReset(performance.now());
+          });
+        });
+
+        winnerButtons.forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            AudioEngine.unlock();
+            const next = Number(btn.dataset.winners);
+            if (![1, 2, 3].includes(next) || next === winnerCount) return;
+            winnerCount = next;
+            writeStored(STORAGE_WINNERS_KEY, winnerCount);
+            syncSubUI();
+            AudioEngine.playPlace(next);
+            fadeLockedAndReset(performance.now());
+          });
+        });
+
+        teamButtons.forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            AudioEngine.unlock();
+            const next = Number(btn.dataset.teams);
+            if (![2, 3].includes(next) || next === teamCount) return;
+            teamCount = next;
+            writeStored(STORAGE_TEAMS_KEY, teamCount);
+            syncSubUI();
+            AudioEngine.playPlace(next + 2);
+            fadeLockedAndReset(performance.now());
+          });
+        });
+
+        muteBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const nextMuted = !AudioEngine.isMuted();
+          AudioEngine.setMuted(nextMuted);
+          syncMuteUI();
+          if (!nextMuted) {
+            AudioEngine.unlock();
+            AudioEngine.playPlace(1);
+          }
+        });
+
+        window.addEventListener('resize', () => {
+          resize();
+          syncModeThumb();
+        });
+        window.addEventListener('orientationchange', () => {
+          setTimeout(() => {
+            resize();
+            syncModeThumb();
+          }, 80);
+        });
+
+        // ---- Rendering Helpers ----
+        function easeOutCubic(t) {
+          const inv = 1 - t;
+          return 1 - inv * inv * inv;
+        }
+
+        function easeOutQuart(t) {
+          const inv = 1 - t;
+          return 1 - inv * inv * inv * inv;
+        }
+
+        function lerpRgb(fromRgb, toRgb, t) {
+          return [
+            Math.round(fromRgb[0] + (toRgb[0] - fromRgb[0]) * t),
+            Math.round(fromRgb[1] + (toRgb[1] - fromRgb[1]) * t),
+            Math.round(fromRgb[2] + (toRgb[2] - fromRgb[2]) * t),
+          ];
+        }
+
+        function drawTouchRing(x, y, rgb, radius, strokeWidth, fillAlpha, options) {
+          const {
+            progress = 0,
+            counting = false,
+            anticipation = 0,
+            resetFlash = 0,
+            isWinner = false,
+            alpha = 1,
+            dash = [],
+            label = '',
+            labelReveal = 0,
+          } = options || {};
+
+          if (alpha <= 0.005 || radius <= 1) return;
+
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.translate(x, y);
+
+          // 1. Translucent matte inner fill
+          ctx.beginPath();
+          ctx.arc(0, 0, Math.max(1, radius - strokeWidth * 0.5), 0, Math.PI * 2);
+          ctx.fillStyle = rgba(rgb, fillAlpha);
+          ctx.fill();
+
+          // 2. Crisp solid outer ring stroke
+          ctx.beginPath();
+          ctx.arc(0, 0, radius, 0, Math.PI * 2);
+          ctx.lineWidth = strokeWidth;
+          ctx.strokeStyle = rgba(rgb, 1);
+          ctx.stroke();
+
+          // 3. Subtle hairline inner registration rim (tactile hardware craft)
+          ctx.beginPath();
+          ctx.arc(0, 0, Math.max(1, radius - strokeWidth - 5), 0, Math.PI * 2);
+          ctx.lineWidth = isWinner ? 1.5 : 1;
+          ctx.strokeStyle = isWinner
+            ? 'rgba(255, 255, 255, 0.34)'
+            : 'rgba(255, 255, 255, 0.09)';
+          ctx.stroke();
+
+          // 4. Countdown orbiting dashed arc & crisp sweeping progress ring
+          if (counting) {
+            const orbitR = radius + ORBIT_OFFSET;
+
+            // Subtle un-filled track
+            ctx.beginPath();
+            ctx.arc(0, 0, orbitR, 0, Math.PI * 2);
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = resetFlash > 0
+              ? `rgba(244, 244, 246, ${(0.12 + resetFlash * 0.32).toFixed(3)})`
+              : 'rgba(244, 244, 246, 0.10)';
+            ctx.stroke();
+
+            // Rotating segmented ring
+            ctx.save();
+            ctx.rotate(orbitAngle);
+            ctx.beginPath();
+            ctx.arc(0, 0, orbitR + 7, 0, Math.PI * 2);
+            ctx.lineWidth = 1.6;
+            ctx.setLineDash([8, 10]);
+            ctx.strokeStyle = rgba(rgb, 0.42 + anticipation * 0.34);
+            ctx.stroke();
+            ctx.restore();
+
+            // Smooth clockwise progress sweep
+            if (progress > 0.002) {
+              const startAngle = -Math.PI * 0.5;
+              const endAngle = startAngle + Math.PI * 2 * Math.min(1, progress);
+              ctx.beginPath();
+              ctx.arc(0, 0, orbitR, startAngle, endAngle);
+              ctx.lineWidth = 3.2;
+              ctx.lineCap = 'round';
+              ctx.strokeStyle = rgba(rgb, 0.92);
+              ctx.stroke();
+            }
+          }
+
+          // 5. Team pattern collar (distinct stroke style for colorblind clarity)
+          if (dash && dash.length > 0 && labelReveal > 0.02) {
+            ctx.save();
+            ctx.globalAlpha = alpha * labelReveal * 0.85;
+            ctx.beginPath();
+            ctx.arc(0, 0, radius + 10, 0, Math.PI * 2);
+            ctx.lineWidth = 2;
+            ctx.setLineDash(dash);
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = rgba(rgb, 0.95);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // 6. Locked primary halo ring (single winner, multiple winners, or Turn #1)
+          if (isWinner) {
+            ctx.beginPath();
+            ctx.arc(0, 0, radius + 11, 0, Math.PI * 2);
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = 'rgba(244, 244, 246, 0.54)';
+            ctx.stroke();
+          }
+
+          // 7. Crisp label for Team Splitter (A/B/C) & Turn Order (1..N)
+          if (label && labelReveal > 0.01) {
+            const easeR = easeOutCubic(labelReveal);
+
+            // Large center glyph (clearly revealed once fingers lift)
+            ctx.save();
+            ctx.globalAlpha = alpha * easeR;
+            const fontScale = 0.84 + 0.16 * easeR;
+            ctx.scale(fontScale, fontScale);
+            ctx.font = `700 ${label.length > 1 ? 36 : 44}px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Arial, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#F4F4F6';
+            ctx.fillText(label, 0, 2);
+            ctx.restore();
+
+            // Outer top index disc (clearly readable even while a finger covers the center)
+            const badgeY = -(radius + (dash && dash.length ? 10 : isWinner ? 11 : 2));
+            ctx.save();
+            ctx.globalAlpha = alpha * easeR;
+            ctx.beginPath();
+            ctx.arc(0, badgeY, 13, 0, Math.PI * 2);
+            ctx.fillStyle = '#0D0D0F';
+            ctx.fill();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = rgba(rgb, 1);
+            ctx.stroke();
+            ctx.font = '700 13px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Arial, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#F4F4F6';
+            ctx.fillText(label, 0, badgeY + 0.5);
+            ctx.restore();
+          }
+
+          ctx.restore();
+        }
+
+        function drawLockedEdges(now) {
+          if (lockedEdges.length === 0 || winners.length === 0) return;
+
+          const byId = new Map();
+          for (const w of winners) byId.set(w.id, w);
+
+          ctx.save();
+          for (const edge of lockedEdges) {
+            const a = byId.get(edge.fromId);
+            const b = byId.get(edge.toId);
+            if (!a || !b) continue;
+
+            const elapsed = now - lockedAt - edge.delay;
+            if (elapsed <= 0) continue;
+            const drawT = easeOutQuart(Math.min(1, elapsed / (prefersReducedMotion ? 160 : 380)));
+            const fadeAlpha = Math.min(a.alpha, b.alpha);
+            if (fadeAlpha <= 0.01) continue;
+
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const dist = Math.hypot(dx, dy);
+            const minGap = a.radius + b.radius + 14;
+            if (dist <= minGap * 0.85) continue;
+
+            const ux = dx / dist;
+            const uy = dy / dist;
+            const sx = a.x + ux * (a.radius + 8);
+            const sy = a.y + uy * (a.radius + 8);
+            const fullEx = b.x - ux * (b.radius + 8);
+            const fullEy = b.y - uy * (b.radius + 8);
+            const ex = sx + (fullEx - sx) * drawT;
+            const ey = sy + (fullEy - sy) * drawT;
+
+            if (lockedMode === MODE.TEAMS) {
+              const rgb = PALETTE[edge.colorIdx].rgb;
+              ctx.beginPath();
+              ctx.moveTo(sx, sy);
+              ctx.lineTo(ex, ey);
+              ctx.lineWidth = 2;
+              ctx.setLineDash(TEAM_DEFS[edge.teamIdx].dash.length ? [7, 6] : []);
+              ctx.strokeStyle = rgba(rgb, 0.42 * fadeAlpha);
+              ctx.stroke();
+            } else if (lockedMode === MODE.ORDER) {
+              ctx.beginPath();
+              ctx.moveTo(sx, sy);
+              ctx.lineTo(ex, ey);
+              ctx.lineWidth = 1.6;
+              ctx.setLineDash([5, 6]);
+              ctx.strokeStyle = `rgba(244, 244, 246, ${(0.28 * fadeAlpha).toFixed(3)})`;
+              ctx.stroke();
+
+              // Crisp tiny chevron at end of animated connector pointing toward next turn
+              if (drawT > 0.35) {
+                const angle = Math.atan2(uy, ux);
+                const headLen = 7;
+                ctx.save();
+                ctx.setLineDash([]);
+                ctx.beginPath();
+                ctx.moveTo(ex, ey);
+                ctx.lineTo(ex - headLen * Math.cos(angle - 0.55), ey - headLen * Math.sin(angle - 0.55));
+                ctx.moveTo(ex, ey);
+                ctx.lineTo(ex - headLen * Math.cos(angle + 0.55), ey - headLen * Math.sin(angle + 0.55));
+                ctx.lineWidth = 1.8;
+                ctx.lineCap = 'round';
+                ctx.strokeStyle = `rgba(244, 244, 246, ${(0.46 * fadeAlpha).toFixed(3)})`;
+                ctx.stroke();
+                ctx.restore();
+              }
+            }
+          }
+          ctx.restore();
+        }
+
+        function drawWinnerWash(now) {
+          if (washAlpha <= 0.003 || winners.length === 0) return;
+
+          const expandT = easeOutQuart(Math.min(1, (now - lockedAt) / (prefersReducedMotion ? 220 : 560)));
+          const maxR = Math.hypot(viewportW, viewportH) * (0.35 + expandT * 0.85);
+
+          ctx.save();
+          if (lockedMode === MODE.WINNERS && winners.length === 1) {
+            const w = winners[0];
+            const rgb = PALETTE[w.colorIdx].rgb;
+            const grad = ctx.createRadialGradient(w.x, w.y, 0, w.x, w.y, maxR);
+            grad.addColorStop(0, rgba(rgb, 0.36 * washAlpha));
+            grad.addColorStop(0.55, rgba(rgb, 0.24 * washAlpha));
+            grad.addColorStop(1, rgba(rgb, 0.16 * washAlpha));
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, viewportW, viewportH);
+          } else if (lockedMode === MODE.ORDER) {
+            // Subtle contrast darken + pool behind Turn #1
+            ctx.fillStyle = `rgba(6, 6, 8, ${(0.24 * washAlpha).toFixed(3)})`;
+            ctx.fillRect(0, 0, viewportW, viewportH);
+            const first = winners[0];
+            const rgb = PALETTE[first.colorIdx].rgb;
+            const poolR = Math.min(viewportW, viewportH) * (0.42 + expandT * 0.32);
+            const grad = ctx.createRadialGradient(first.x, first.y, 0, first.x, first.y, poolR);
+            grad.addColorStop(0, rgba(rgb, 0.26 * washAlpha));
+            grad.addColorStop(0.6, rgba(rgb, 0.08 * washAlpha));
+            grad.addColorStop(1, rgba(rgb, 0));
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, viewportW, viewportH);
+          } else {
+            // Multiple winners or Teams: dark matte base + crisp color pools per ring
+            ctx.fillStyle = `rgba(6, 6, 8, ${(0.34 * washAlpha).toFixed(3)})`;
+            ctx.fillRect(0, 0, viewportW, viewportH);
+
+            for (const w of winners) {
+              const rgb = PALETTE[w.colorIdx].rgb;
+              const poolR = Math.min(viewportW, viewportH) * (lockedMode === MODE.TEAMS ? 0.32 : 0.38 + expandT * 0.24);
+              const grad = ctx.createRadialGradient(w.x, w.y, 0, w.x, w.y, poolR);
+              grad.addColorStop(0, rgba(rgb, (lockedMode === MODE.TEAMS ? 0.24 : 0.30) * washAlpha));
+              grad.addColorStop(0.6, rgba(rgb, 0.08 * washAlpha));
+              grad.addColorStop(1, rgba(rgb, 0));
+              ctx.fillStyle = grad;
+              ctx.fillRect(0, 0, viewportW, viewportH);
+            }
+          }
+          ctx.restore();
+        }
+
+        // ---- Main 60fps Animation Loop ----
+        function frame(now) {
+          const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
+          lastFrameTime = now;
+
+          // Update countdown progression & anticipation
+          let progress = 0;
+          let anticipation = 0;
+
+          if (appState === STATE.COUNTING) {
+            const elapsed = now - countdownStart;
+            const remaining = Math.max(0, COUNTDOWN_MS - elapsed);
+            progress = Math.min(1, elapsed / COUNTDOWN_MS);
+
+            if (remaining <= ANTICIPATION_MS) {
+              anticipation = 1 - remaining / ANTICIPATION_MS;
+            }
+
+            // Second-boundary ticks (2s left, 1s left)
+            const currentSec = Math.ceil(remaining / 1000);
+            if (currentSec < lastTickSecond && currentSec >= 1) {
+              lastTickSecond = currentSec;
+              AudioEngine.playTick(currentSec);
+            }
+
+            // Spin orbit arc faster during final anticipation moment
+            const speed = prefersReducedMotion ? 0.35 : 0.95 + anticipation * 2.4;
+            orbitAngle += dt * speed;
+
+            if (countdownResetFlash > 0) {
+              countdownResetFlash = Math.max(0, countdownResetFlash - dt * 3.8);
+            }
+
+            if (remaining <= 0) {
+              lockSelection(now);
+            }
+          } else {
+            countdownResetFlash = 0;
+          }
+
+          // Update locked wash & reset fade-out
+          if (appState === STATE.LOCKED) {
+            if (resetting) {
+              const t = Math.min(1, (now - resetStart) / 220);
+              washAlpha = 1 - easeOutCubic(t);
+              for (const w of winners) {
+                w.alpha = 1 - easeOutCubic(t);
+                w.radius = w.targetRadius * (1 - 0.14 * t);
+              }
+              if (t >= 1) {
+                hardResetToIdle(now);
+              }
+            } else {
+              const t = Math.min(1, (now - lockedAt) / 260);
+              washAlpha = easeOutCubic(t);
+              for (const w of winners) {
+                const elapsed = Math.max(0, now - lockedAt - w.revealDelay);
+                const popT = Math.min(1, elapsed / 320);
+                const overshoot = prefersReducedMotion
+                  ? easeOutCubic(popT)
+                  : 1 + 0.12 * Math.sin(popT * Math.PI) * (1 - popT);
+                w.radius = RING_RADIUS + (w.targetRadius - RING_RADIUS) * easeOutQuart(popT);
+                w.radius *= popT < 1 ? (0.94 + 0.06 * overshoot) : 1;
+                w.stroke = RING_STROKE + (w.targetStroke - RING_STROKE) * easeOutCubic(popT);
+                w.alpha = 1;
+              }
+            }
+          }
+
+          // Spring scale for live touches
+          for (const t of touches.values()) {
+            const target = 1;
+            if (prefersReducedMotion) {
+              t.scale = Math.min(1, t.scale + dt * 9);
+            } else {
+              const stiffness = 260;
+              const damping = 18;
+              const force = (target - t.scale) * stiffness;
+              t.scaleVel = (t.scaleVel + force * dt) * Math.exp(-damping * dt);
+              t.scale += t.scaleVel * dt;
+              if (Math.abs(target - t.scale) < 0.002 && Math.abs(t.scaleVel) < 0.002) {
+                t.scale = target;
+                t.scaleVel = 0;
+              }
+            }
+          }
+
+          // ---- Draw Frame ----
+          if (bgCanvas) {
+            ctx.drawImage(bgCanvas, 0, 0, viewportW, viewportH);
+          } else {
+            ctx.fillStyle = BG_COLOR;
+            ctx.fillRect(0, 0, viewportW, viewportH);
+          }
+
+          // Locked background color wash
+          if (appState === STATE.LOCKED) {
+            drawWinnerWash(now);
+            drawLockedEdges(now);
+          }
+
+          // Expanding shockwave ripples
+          for (let i = ripples.length - 1; i >= 0; i--) {
+            const r = ripples[i];
+            const elapsed = now - r.startTime;
+            if (elapsed < 0) continue;
+            const t = elapsed / r.duration;
+            if (t >= 1) {
+              ripples.splice(i, 1);
+              continue;
+            }
+            const eased = easeOutQuart(t);
+            const curR = r.fromRadius + (r.toRadius - r.fromRadius) * eased;
+            const alpha = (1 - eased) * 0.68;
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(r.x, r.y, curR, 0, Math.PI * 2);
+            ctx.lineWidth = r.lineWidth * (1 - t * 0.65);
+            ctx.strokeStyle = rgba(PALETTE[r.colorIdx].rgb, alpha);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // Exiting rings (lifted fingers or eliminated non-winners)
+          for (let i = exitingRings.length - 1; i >= 0; i--) {
+            const e = exitingRings[i];
+            const t = (now - e.startTime) / e.duration;
+            if (t >= 1) {
+              exitingRings.splice(i, 1);
+              continue;
+            }
+            const eased = easeOutCubic(t);
+            const curR = e.startRadius + (e.endRadius - e.startRadius) * eased;
+            const alpha = e.startAlpha * (1 - eased);
+            drawTouchRing(e.x, e.y, PALETTE[e.colorIdx].rgb, curR, RING_STROKE * (1 - eased * 0.4), 0.14, {
+              alpha,
+            });
+          }
+
+          // Live touch rings (hidden when LOCKED — locked result renders right below)
+          if (appState !== STATE.LOCKED) {
+            const counting = appState === STATE.COUNTING;
+            let pulseOffset = 0;
+            if (counting && anticipation > 0 && !prefersReducedMotion) {
+              const freq = 10 + anticipation * 18;
+              const phase = ((now - countdownStart) / 1000) * freq;
+              pulseOffset = -anticipation * 3.5 + Math.sin(phase) * (2.2 + anticipation * 3.0);
+            }
+
+            for (const t of touches.values()) {
+              const radius = Math.max(8, RING_RADIUS * t.scale + pulseOffset);
+              const fillAlpha = 0.16 + anticipation * 0.06;
+              drawTouchRing(t.x, t.y, PALETTE[t.colorIdx].rgb, radius, RING_STROKE, fillAlpha, {
+                progress,
+                counting,
+                anticipation,
+                resetFlash: countdownResetFlash,
+              });
+            }
+          } else {
+            // Locked result rings persist even after hands lift
+            for (const w of winners) {
+              const elapsed = Math.max(0, now - lockedAt - w.revealDelay);
+              const morphT = Math.min(1, elapsed / 260);
+              const labelReveal = Math.min(1, elapsed / 240);
+              const rgb = w.startColorIdx !== w.colorIdx
+                ? lerpRgb(PALETTE[w.startColorIdx].rgb, PALETTE[w.colorIdx].rgb, easeOutCubic(morphT))
+                : PALETTE[w.colorIdx].rgb;
+              const fillAlpha = w.isPrimary ? 0.28 : (lockedMode === MODE.TEAMS ? 0.24 : 0.18);
+
+              drawTouchRing(w.x, w.y, rgb, w.radius, w.stroke, fillAlpha, {
+                isWinner: w.isPrimary,
+                alpha: w.alpha,
+                dash: w.dash,
+                label: w.label,
+                labelReveal,
+              });
+            }
+          }
+
+          updateHUD(now);
+          requestAnimationFrame(frame);
+        }
+
+        // ---- Init ----
+        resize();
+        watchDpr();
+        syncAllHudControls();
+        requestAnimationFrame(frame);
+      })();
+    </script>
+  </body>
+</html>

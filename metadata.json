@@ -1,0 +1,6 @@
+{
+  "name": "Chooser",
+  "description": "A minimalist multi-touch finger chooser designed for iOS and mobile web.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
