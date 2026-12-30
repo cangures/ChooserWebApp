@@ -46,10 +46,11 @@
         padding: 0;
         width: 100%;
         height: 100%;
+        height: 100dvh;
         position: fixed;
         inset: 0;
         overflow: hidden;
-        background: var(--bg);
+        background-color: #0D0D0F;
         color: var(--ink);
         font-family: var(--font);
         -webkit-font-smoothing: antialiased;
@@ -64,7 +65,13 @@
       #app {
         position: fixed;
         inset: 0;
+        width: 100%;
+        height: 100%;
+        height: 100dvh;
+        padding: 0;
+        margin: 0;
         overflow: hidden;
+        background-color: #0D0D0F;
         touch-action: none;
         user-select: none;
         -webkit-user-select: none;
@@ -73,9 +80,12 @@
       }
 
       #canvas {
+        position: fixed;
+        inset: 0;
         display: block;
         width: 100%;
         height: 100%;
+        background-color: #0D0D0F;
         touch-action: none;
         user-select: none;
         -webkit-user-select: none;
@@ -316,6 +326,12 @@
         width: 19px;
         height: 19px;
         display: block;
+        flex-shrink: 0;
+      }
+
+      .icon-btn svg[hidden],
+      [hidden] {
+        display: none !important;
       }
 
       .hud-status {
@@ -519,32 +535,32 @@
         const ANTICIPATION_MS = 800;
         const LOCK_COOLDOWN_MS = 1200;
         const RING_RADIUS = 70; // 140px outer diameter (clearly visible around real fingers)
-        const RING_STROKE = 5.5;
+        const RING_STROKE = 5;
         const WINNER_RING_RADIUS = 76;
-        const WINNER_RING_STROKE = 8;
-        const ORBIT_OFFSET = 12;
+        const WINNER_RING_STROKE = 7;
+        const ORBIT_OFFSET = 13;
 
-        // Curated high-contrast matte palette (8 primary + 4 reserve for 9-12 simultaneous touches)
+        // Calm, modern matte mineral palette (8 primary + 4 reserve for 9-12 simultaneous touches)
         const PALETTE = [
-          { hex: '#FF5A4E', rgb: [255, 90, 78] },   // Signal Coral
-          { hex: '#3B82F6', rgb: [59, 130, 246] },  // Cobalt Blue
-          { hex: '#F59E0B', rgb: [245, 158, 11] },  // Warm Amber
-          { hex: '#10B981', rgb: [16, 185, 129] },  // Sage Mint
-          { hex: '#8B5CF6', rgb: [139, 92, 246] },  // Soft Violet
-          { hex: '#14B8A6', rgb: [20, 184, 166] },  // Slate Teal
-          { hex: '#EC4899', rgb: [236, 72, 153] },  // Rose Clay
-          { hex: '#EAB308', rgb: [234, 179, 8] },   // Sand Gold
-          { hex: '#EA7C4D', rgb: [234, 124, 77] },  // Terracotta
-          { hex: '#6D83F2', rgb: [109, 131, 242] }, // Periwinkle
-          { hex: '#84A94B', rgb: [132, 169, 75] },  // Olive Moss
-          { hex: '#38BDF8', rgb: [56, 189, 248] },  // Chalk Cyan
+          { hex: '#E87166', rgb: [232, 113, 102] }, // Terracotta Coral
+          { hex: '#5C8FD6', rgb: [92, 143, 214] },  // Slate Blue
+          { hex: '#D9A05B', rgb: [217, 160, 91] },  // Muted Ochre
+          { hex: '#52B088', rgb: [82, 176, 136] },  // Eucalyptus Sage
+          { hex: '#9580D1', rgb: [149, 128, 209] }, // Dusty Iris
+          { hex: '#4EA8A8', rgb: [78, 168, 168] },  // Seafoam Teal
+          { hex: '#CE749B', rgb: [206, 116, 155] }, // Mauve Rose
+          { hex: '#CBB159', rgb: [203, 177, 89] },  // Warm Brass
+          { hex: '#D48362', rgb: [212, 131, 98] },  // Soft Clay
+          { hex: '#788FE0', rgb: [120, 143, 224] }, // Periwinkle
+          { hex: '#89A86A', rgb: [137, 168, 106] }, // Olive Moss
+          { hex: '#67AECB', rgb: [103, 174, 203] }, // Mist Cyan
         ];
 
-        // Distinct matte team definitions (color + label + stroke dash style for colorblind clarity)
+        // Distinct calm team definitions (color + label + stroke dash style for colorblind clarity)
         const TEAM_DEFS = [
-          { label: 'A', name: 'A', colorIdx: 0, dash: [] },      // Signal Coral (solid)
-          { label: 'B', name: 'B', colorIdx: 1, dash: [10, 6] }, // Cobalt Blue (segmented outer)
-          { label: 'C', name: 'C', colorIdx: 3, dash: [3, 6] },  // Sage Mint (dotted outer)
+          { label: 'A', name: 'A', colorIdx: 0, dash: [] },      // Terracotta Coral (solid)
+          { label: 'B', name: 'B', colorIdx: 1, dash: [10, 7] }, // Slate Blue (segmented outer)
+          { label: 'C', name: 'C', colorIdx: 3, dash: [3, 7] },  // Eucalyptus Sage (dotted outer)
         ];
 
         const BG_COLOR = '#0D0D0F';
@@ -930,48 +946,93 @@
           const octx = off.getContext('2d');
           octx.scale(dpr, dpr);
 
-          // Base deep matte charcoal
+          // Base deep matte charcoal filling edge-to-edge
           octx.fillStyle = BG_COLOR;
           octx.fillRect(0, 0, viewportW, viewportH);
 
-          // Very subtle warm-neutral anodized center vignette (no glow, purely tonal depth)
+          // Subtle tonal depth vignette (calm, modern matte surface)
           const cx = viewportW * 0.5;
           const cy = viewportH * 0.5;
-          const maxDim = Math.hypot(viewportW, viewportH) * 0.55;
+          const maxDim = Math.hypot(viewportW, viewportH) * 0.62;
           const grad = octx.createRadialGradient(cx, cy, 0, cx, cy, maxDim);
-          grad.addColorStop(0, 'rgba(255, 255, 255, 0.022)');
-          grad.addColorStop(0.55, 'rgba(255, 255, 255, 0.006)');
-          grad.addColorStop(1, 'rgba(0, 0, 0, 0.24)');
+          grad.addColorStop(0, 'rgba(244, 244, 246, 0.028)');
+          grad.addColorStop(0.45, 'rgba(244, 244, 246, 0.008)');
+          grad.addColorStop(1, 'rgba(0, 0, 0, 0.16)');
           octx.fillStyle = grad;
           octx.fillRect(0, 0, viewportW, viewportH);
 
+          // Minimalist architectural guide rings & subtle N/E/S/W hairlines
+          const baseUnit = Math.min(viewportW, viewportH);
+          const guideRadii = [
+            Math.max(88, Math.round(baseUnit * 0.24)),
+            Math.max(144, Math.round(baseUnit * 0.39)),
+            Math.max(210, Math.round(baseUnit * 0.54)),
+          ];
+
+          octx.save();
+          guideRadii.forEach((gr, idx) => {
+            octx.beginPath();
+            octx.arc(cx, cy, gr, 0, Math.PI * 2);
+            octx.lineWidth = 0.8;
+            octx.setLineDash(idx === 1 ? [2, 8] : []);
+            octx.strokeStyle = `rgba(244, 244, 246, ${(0.042 - idx * 0.009).toFixed(3)})`;
+            octx.stroke();
+          });
+
+          // Tiny cardinal calibration ticks on the innermost guide ring
+          octx.setLineDash([]);
+          octx.strokeStyle = 'rgba(244, 244, 246, 0.065)';
+          octx.lineWidth = 1;
+          const innerR = guideRadii[0];
+          for (let i = 0; i < 4; i++) {
+            const a = i * (Math.PI * 0.5);
+            const x1 = cx + Math.cos(a) * (innerR - 5);
+            const y1 = cy + Math.sin(a) * (innerR - 5);
+            const x2 = cx + Math.cos(a) * (innerR + 5);
+            const y2 = cy + Math.sin(a) * (innerR + 5);
+            octx.beginPath();
+            octx.moveTo(x1, y1);
+            octx.lineTo(x2, y2);
+            octx.stroke();
+          }
+
+          // Whispered diagonal cross-hairs far from center
+          const outerR = guideRadii[2];
+          octx.strokeStyle = 'rgba(244, 244, 246, 0.032)';
+          for (let i = 0; i < 4; i++) {
+            const a = i * (Math.PI * 0.5) + Math.PI * 0.25;
+            const x1 = cx + Math.cos(a) * (outerR - 6);
+            const y1 = cy + Math.sin(a) * (outerR - 6);
+            const x2 = cx + Math.cos(a) * (outerR + 6);
+            const y2 = cy + Math.sin(a) * (outerR + 6);
+            octx.beginPath();
+            octx.moveTo(x1, y1);
+            octx.lineTo(x2, y2);
+            octx.stroke();
+          }
+          octx.restore();
+
           // Faint concentric precision dots around the center
-          const ringSpacing = 28;
+          const ringSpacing = 32;
           const maxRadius = Math.hypot(cx, cy) + ringSpacing;
-          octx.fillStyle = 'rgba(244, 244, 246, 0.042)';
 
-          // Center anchor dot
-          octx.beginPath();
-          octx.arc(cx, cy, 1.0, 0, Math.PI * 2);
-          octx.fill();
-
-          for (let r = ringSpacing; r < maxRadius; r += ringSpacing) {
-            const fade = Math.max(0, 1 - r / (maxRadius * 0.92));
-            const alpha = 0.044 * (0.35 + 0.65 * fade);
+          for (let r = ringSpacing * 2; r < maxRadius; r += ringSpacing) {
+            const fade = Math.max(0, 1 - r / (maxRadius * 0.96));
+            const alpha = 0.036 * (0.28 + 0.72 * fade);
             octx.fillStyle = `rgba(244, 244, 246, ${alpha.toFixed(4)})`;
             const circumference = 2 * Math.PI * r;
-            const count = Math.max(12, Math.round(circumference / ringSpacing));
+            const count = Math.max(16, Math.round(circumference / ringSpacing));
             const step = (Math.PI * 2) / count;
             for (let i = 0; i < count; i++) {
               const a = i * step;
               const px = cx + Math.cos(a) * r;
               const py = cy + Math.sin(a) * r;
               if (px < -2 || px > viewportW + 2 || py < -2 || py > viewportH + 2) continue;
-              octx.fillRect(px - 0.65, py - 0.65, 1.3, 1.3);
+              octx.fillRect(px - 0.6, py - 0.6, 1.2, 1.2);
             }
           }
 
-          // Subtle micro-grain for tactile anodized feel
+          // Subtle micro-grain for tactile matte anodized feel
           const tileSize = 128;
           const grainCanvas = document.createElement('canvas');
           grainCanvas.width = tileSize;
@@ -979,7 +1040,6 @@
           const gctx = grainCanvas.getContext('2d');
           const img = gctx.createImageData(tileSize, tileSize);
           const data = img.data;
-          // Deterministic fast PRNG for clean grain texture
           let seed = 133791;
           for (let i = 0; i < data.length; i += 4) {
             seed = (seed * 1664525 + 1013904223) >>> 0;
@@ -987,7 +1047,7 @@
             data[i] = v;
             data[i + 1] = v;
             data[i + 2] = v;
-            data[i + 3] = 7; // Ultra-subtle ~2.7% matte grain
+            data[i + 3] = 6; // Soft ~2.3% matte grain
           }
           gctx.putImageData(img, 0, 0);
           const pattern = octx.createPattern(grainCanvas, 'repeat');
@@ -1002,8 +1062,10 @@
         // ---- Resize & DPR Sync ----
         function resize() {
           const nextDpr = Math.min(window.devicePixelRatio || 1, 3);
-          const nextW = window.innerWidth;
-          const nextH = window.innerHeight;
+          const rect = canvas.getBoundingClientRect();
+          const vv = window.visualViewport;
+          const nextW = Math.ceil(Math.max(window.innerWidth, document.documentElement.clientWidth || 0, rect.width || 0, vv ? vv.width : 0));
+          const nextH = Math.ceil(Math.max(window.innerHeight, document.documentElement.clientHeight || 0, rect.height || 0, vv ? vv.height : 0));
           if (nextW === viewportW && nextH === viewportH && nextDpr === dpr && bgCanvas) {
             return;
           }
@@ -1012,8 +1074,6 @@
           dpr = nextDpr;
           canvas.width = Math.max(1, Math.round(viewportW * dpr));
           canvas.height = Math.max(1, Math.round(viewportH * dpr));
-          canvas.style.width = `${viewportW}px`;
-          canvas.style.height = `${viewportH}px`;
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
           buildBackgroundTexture();
         }
@@ -1043,7 +1103,9 @@
           muteBtn.setAttribute('aria-pressed', String(muted));
           muteBtn.setAttribute('aria-label', muted ? 'Unmute sound' : 'Mute sound');
           iconSoundOn.hidden = muted;
+          iconSoundOn.style.display = muted ? 'none' : 'block';
           iconSoundOff.hidden = !muted;
+          iconSoundOff.style.display = muted ? 'block' : 'none';
         }
 
         function syncModeThumb() {
@@ -1253,21 +1315,21 @@
                 y: w.y,
                 colorIdx: w.colorIdx,
                 startTime: now,
-                duration: prefersReducedMotion ? 420 : 720,
+                duration: prefersReducedMotion ? 480 : 940,
                 fromRadius: RING_RADIUS,
-                toRadius: prefersReducedMotion ? 165 : Math.max(250, Math.min(viewportW, viewportH) * 0.42),
-                lineWidth: 5,
+                toRadius: prefersReducedMotion ? 165 : Math.max(240, Math.min(viewportW, viewportH) * 0.40),
+                lineWidth: 3.5,
               });
               if (!prefersReducedMotion) {
                 ripples.push({
                   x: w.x,
                   y: w.y,
                   colorIdx: w.colorIdx,
-                  startTime: now + 90,
-                  duration: 840,
+                  startTime: now + 150,
+                  duration: 1120,
                   fromRadius: RING_RADIUS + 4,
-                  toRadius: Math.max(320, Math.min(viewportW, viewportH) * 0.56),
-                  lineWidth: 2,
+                  toRadius: Math.max(300, Math.min(viewportW, viewportH) * 0.52),
+                  lineWidth: 1.5,
                 });
               }
             }
@@ -1749,6 +1811,12 @@
           resize();
           syncModeThumb();
         });
+        if (window.visualViewport) {
+          window.visualViewport.addEventListener('resize', () => {
+            resize();
+            syncModeThumb();
+          });
+        }
         window.addEventListener('orientationchange', () => {
           setTimeout(() => {
             resize();
@@ -1816,27 +1884,42 @@
             : 'rgba(255, 255, 255, 0.09)';
           ctx.stroke();
 
-          // 4. Countdown orbiting dashed arc & crisp sweeping progress ring
+          // 4. Countdown compass ticks, calm rotating arc & smooth progress sweep with leading dot
           if (counting) {
             const orbitR = radius + ORBIT_OFFSET;
 
             // Subtle un-filled track
             ctx.beginPath();
             ctx.arc(0, 0, orbitR, 0, Math.PI * 2);
-            ctx.lineWidth = 2;
+            ctx.lineWidth = 1.6;
             ctx.strokeStyle = resetFlash > 0
-              ? `rgba(244, 244, 246, ${(0.12 + resetFlash * 0.32).toFixed(3)})`
-              : 'rgba(244, 244, 246, 0.10)';
+              ? `rgba(244, 244, 246, ${(0.10 + resetFlash * 0.24).toFixed(3)})`
+              : 'rgba(244, 244, 246, 0.08)';
             ctx.stroke();
 
-            // Rotating segmented ring
+            // Quiet 12-mark compass dial ticks inside the orbit track
+            ctx.save();
+            ctx.strokeStyle = 'rgba(244, 244, 246, 0.14)';
+            ctx.lineWidth = 1;
+            for (let i = 0; i < 12; i++) {
+              const a = (i / 12) * Math.PI * 2;
+              const inner = orbitR - (i % 3 === 0 ? 4.5 : 2.5);
+              ctx.beginPath();
+              ctx.moveTo(Math.cos(a) * inner, Math.sin(a) * inner);
+              ctx.lineTo(Math.cos(a) * (orbitR - 0.5), Math.sin(a) * (orbitR - 0.5));
+              ctx.stroke();
+            }
+            ctx.restore();
+
+            // Calm slowly rotating dashed outer ring
             ctx.save();
             ctx.rotate(orbitAngle);
             ctx.beginPath();
             ctx.arc(0, 0, orbitR + 7, 0, Math.PI * 2);
-            ctx.lineWidth = 1.6;
-            ctx.setLineDash([8, 10]);
-            ctx.strokeStyle = rgba(rgb, 0.42 + anticipation * 0.34);
+            ctx.lineWidth = 1.25;
+            ctx.setLineDash([5, 11]);
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = rgba(rgb, 0.30 + anticipation * 0.20);
             ctx.stroke();
             ctx.restore();
 
@@ -1846,10 +1929,18 @@
               const endAngle = startAngle + Math.PI * 2 * Math.min(1, progress);
               ctx.beginPath();
               ctx.arc(0, 0, orbitR, startAngle, endAngle);
-              ctx.lineWidth = 3.2;
+              ctx.lineWidth = 2.6;
               ctx.lineCap = 'round';
-              ctx.strokeStyle = rgba(rgb, 0.92);
+              ctx.strokeStyle = rgba(rgb, 0.88);
               ctx.stroke();
+
+              // Crisp tiny leading dot gliding at the tip of the progress arc
+              const hx = Math.cos(endAngle) * orbitR;
+              const hy = Math.sin(endAngle) * orbitR;
+              ctx.beginPath();
+              ctx.arc(hx, hy, 3.2, 0, Math.PI * 2);
+              ctx.fillStyle = '#F4F4F6';
+              ctx.fill();
             }
           }
 
@@ -1990,43 +2081,41 @@
         function drawWinnerWash(now) {
           if (washAlpha <= 0.003 || winners.length === 0) return;
 
-          const expandT = easeOutQuart(Math.min(1, (now - lockedAt) / (prefersReducedMotion ? 220 : 560)));
-          const maxR = Math.hypot(viewportW, viewportH) * (0.35 + expandT * 0.85);
+          const expandT = easeOutQuart(Math.min(1, (now - lockedAt) / (prefersReducedMotion ? 260 : 720)));
+          const maxR = Math.hypot(viewportW, viewportH) * (0.4 + expandT * 0.85);
 
           ctx.save();
           if (lockedMode === MODE.WINNERS && winners.length === 1) {
             const w = winners[0];
             const rgb = PALETTE[w.colorIdx].rgb;
             const grad = ctx.createRadialGradient(w.x, w.y, 0, w.x, w.y, maxR);
-            grad.addColorStop(0, rgba(rgb, 0.36 * washAlpha));
-            grad.addColorStop(0.55, rgba(rgb, 0.24 * washAlpha));
-            grad.addColorStop(1, rgba(rgb, 0.16 * washAlpha));
+            grad.addColorStop(0, rgba(rgb, 0.28 * washAlpha));
+            grad.addColorStop(0.55, rgba(rgb, 0.18 * washAlpha));
+            grad.addColorStop(1, rgba(rgb, 0.11 * washAlpha));
             ctx.fillStyle = grad;
             ctx.fillRect(0, 0, viewportW, viewportH);
           } else if (lockedMode === MODE.ORDER) {
-            // Subtle contrast darken + pool behind Turn #1
-            ctx.fillStyle = `rgba(6, 6, 8, ${(0.24 * washAlpha).toFixed(3)})`;
+            ctx.fillStyle = `rgba(6, 6, 8, ${(0.20 * washAlpha).toFixed(3)})`;
             ctx.fillRect(0, 0, viewportW, viewportH);
             const first = winners[0];
             const rgb = PALETTE[first.colorIdx].rgb;
-            const poolR = Math.min(viewportW, viewportH) * (0.42 + expandT * 0.32);
+            const poolR = Math.min(viewportW, viewportH) * (0.42 + expandT * 0.30);
             const grad = ctx.createRadialGradient(first.x, first.y, 0, first.x, first.y, poolR);
-            grad.addColorStop(0, rgba(rgb, 0.26 * washAlpha));
-            grad.addColorStop(0.6, rgba(rgb, 0.08 * washAlpha));
+            grad.addColorStop(0, rgba(rgb, 0.21 * washAlpha));
+            grad.addColorStop(0.6, rgba(rgb, 0.07 * washAlpha));
             grad.addColorStop(1, rgba(rgb, 0));
             ctx.fillStyle = grad;
             ctx.fillRect(0, 0, viewportW, viewportH);
           } else {
-            // Multiple winners or Teams: dark matte base + crisp color pools per ring
-            ctx.fillStyle = `rgba(6, 6, 8, ${(0.34 * washAlpha).toFixed(3)})`;
+            ctx.fillStyle = `rgba(6, 6, 8, ${(0.26 * washAlpha).toFixed(3)})`;
             ctx.fillRect(0, 0, viewportW, viewportH);
 
             for (const w of winners) {
               const rgb = PALETTE[w.colorIdx].rgb;
-              const poolR = Math.min(viewportW, viewportH) * (lockedMode === MODE.TEAMS ? 0.32 : 0.38 + expandT * 0.24);
+              const poolR = Math.min(viewportW, viewportH) * (lockedMode === MODE.TEAMS ? 0.32 : 0.38 + expandT * 0.22);
               const grad = ctx.createRadialGradient(w.x, w.y, 0, w.x, w.y, poolR);
-              grad.addColorStop(0, rgba(rgb, (lockedMode === MODE.TEAMS ? 0.24 : 0.30) * washAlpha));
-              grad.addColorStop(0.6, rgba(rgb, 0.08 * washAlpha));
+              grad.addColorStop(0, rgba(rgb, (lockedMode === MODE.TEAMS ? 0.19 : 0.24) * washAlpha));
+              grad.addColorStop(0.6, rgba(rgb, 0.06 * washAlpha));
               grad.addColorStop(1, rgba(rgb, 0));
               ctx.fillStyle = grad;
               ctx.fillRect(0, 0, viewportW, viewportH);
@@ -2060,12 +2149,12 @@
               AudioEngine.playTick(currentSec);
             }
 
-            // Spin orbit arc faster during final anticipation moment
-            const speed = prefersReducedMotion ? 0.35 : 0.95 + anticipation * 2.4;
+            // Calm gentle orbit acceleration instead of frantic spin
+            const speed = prefersReducedMotion ? 0.2 : 0.42 + anticipation * 0.55;
             orbitAngle += dt * speed;
 
             if (countdownResetFlash > 0) {
-              countdownResetFlash = Math.max(0, countdownResetFlash - dt * 3.8);
+              countdownResetFlash = Math.max(0, countdownResetFlash - dt * 3.0);
             }
 
             if (remaining <= 0) {
@@ -2078,40 +2167,40 @@
           // Update locked wash & reset fade-out
           if (appState === STATE.LOCKED) {
             if (resetting) {
-              const t = Math.min(1, (now - resetStart) / 220);
+              const t = Math.min(1, (now - resetStart) / 240);
               washAlpha = 1 - easeOutCubic(t);
               for (const w of winners) {
                 w.alpha = 1 - easeOutCubic(t);
-                w.radius = w.targetRadius * (1 - 0.14 * t);
+                w.radius = w.targetRadius * (1 - 0.08 * t);
               }
               if (t >= 1) {
                 hardResetToIdle(now);
               }
             } else {
-              const t = Math.min(1, (now - lockedAt) / 260);
+              const t = Math.min(1, (now - lockedAt) / 360);
               washAlpha = easeOutCubic(t);
               for (const w of winners) {
                 const elapsed = Math.max(0, now - lockedAt - w.revealDelay);
-                const popT = Math.min(1, elapsed / 320);
-                const overshoot = prefersReducedMotion
+                const popT = Math.min(1, elapsed / 440);
+                // Very gentle, dignified settle instead of bouncy overshoot
+                const gentleSettle = prefersReducedMotion
                   ? easeOutCubic(popT)
-                  : 1 + 0.12 * Math.sin(popT * Math.PI) * (1 - popT);
-                w.radius = RING_RADIUS + (w.targetRadius - RING_RADIUS) * easeOutQuart(popT);
-                w.radius *= popT < 1 ? (0.94 + 0.06 * overshoot) : 1;
+                  : easeOutQuart(popT) + 0.028 * Math.sin(popT * Math.PI) * (1 - popT);
+                w.radius = RING_RADIUS + (w.targetRadius - RING_RADIUS) * gentleSettle;
                 w.stroke = RING_STROKE + (w.targetStroke - RING_STROKE) * easeOutCubic(popT);
                 w.alpha = 1;
               }
             }
           }
 
-          // Spring scale for live touches
+          // Critically-damped silky glide for live touches (zero harsh bounce)
           for (const t of touches.values()) {
             const target = 1;
             if (prefersReducedMotion) {
-              t.scale = Math.min(1, t.scale + dt * 9);
+              t.scale = Math.min(1, t.scale + dt * 8);
             } else {
-              const stiffness = 260;
-              const damping = 18;
+              const stiffness = 185;
+              const damping = 24;
               const force = (target - t.scale) * stiffness;
               t.scaleVel = (t.scaleVel + force * dt) * Math.exp(-damping * dt);
               t.scale += t.scaleVel * dt;
@@ -2130,13 +2219,26 @@
             ctx.fillRect(0, 0, viewportW, viewportH);
           }
 
+          // Quiet calm breathing center halo while waiting for fingers
+          if (appState === STATE.IDLE && touches.size === 0 && !prefersReducedMotion) {
+            const breathe = 0.5 + 0.5 * Math.sin(now * 0.00125);
+            const idleR = 54 + breathe * 10;
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(viewportW * 0.5, viewportH * 0.5, idleR, 0, Math.PI * 2);
+            ctx.lineWidth = 1;
+            ctx.strokeStyle = `rgba(244, 244, 246, ${(0.045 + breathe * 0.035).toFixed(4)})`;
+            ctx.stroke();
+            ctx.restore();
+          }
+
           // Locked background color wash
           if (appState === STATE.LOCKED) {
             drawWinnerWash(now);
             drawLockedEdges(now);
           }
 
-          // Expanding shockwave ripples
+          // Expanding shockwave ripples (softer, calmer fade)
           for (let i = ripples.length - 1; i >= 0; i--) {
             const r = ripples[i];
             const elapsed = now - r.startTime;
@@ -2148,7 +2250,7 @@
             }
             const eased = easeOutQuart(t);
             const curR = r.fromRadius + (r.toRadius - r.fromRadius) * eased;
-            const alpha = (1 - eased) * 0.68;
+            const alpha = (1 - eased) * 0.46;
             ctx.save();
             ctx.beginPath();
             ctx.arc(r.x, r.y, curR, 0, Math.PI * 2);
@@ -2169,7 +2271,7 @@
             const eased = easeOutCubic(t);
             const curR = e.startRadius + (e.endRadius - e.startRadius) * eased;
             const alpha = e.startAlpha * (1 - eased);
-            drawTouchRing(e.x, e.y, PALETTE[e.colorIdx].rgb, curR, RING_STROKE * (1 - eased * 0.4), 0.14, {
+            drawTouchRing(e.x, e.y, PALETTE[e.colorIdx].rgb, curR, RING_STROKE * (1 - eased * 0.4), 0.12, {
               alpha,
             });
           }
@@ -2179,14 +2281,15 @@
             const counting = appState === STATE.COUNTING;
             let pulseOffset = 0;
             if (counting && anticipation > 0 && !prefersReducedMotion) {
-              const freq = 10 + anticipation * 18;
+              // Subtle, chill inhale/exhale settle right before decision (no jitter/bounce)
+              const freq = 3.2 + anticipation * 1.8;
               const phase = ((now - countdownStart) / 1000) * freq;
-              pulseOffset = -anticipation * 3.5 + Math.sin(phase) * (2.2 + anticipation * 3.0);
+              pulseOffset = -anticipation * 2.0 + Math.sin(phase) * (0.9 + anticipation * 0.5);
             }
 
             for (const t of touches.values()) {
               const radius = Math.max(8, RING_RADIUS * t.scale + pulseOffset);
-              const fillAlpha = 0.16 + anticipation * 0.06;
+              const fillAlpha = 0.13 + anticipation * 0.04;
               drawTouchRing(t.x, t.y, PALETTE[t.colorIdx].rgb, radius, RING_STROKE, fillAlpha, {
                 progress,
                 counting,
